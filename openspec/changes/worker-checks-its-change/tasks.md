@@ -21,11 +21,32 @@
       stays below it.
 - [x] 1.3 In `src/execute.ts`, have `claudeWorker` keep the text of every `result` event, and have
       `execute`, and the loop's record of a run that threw, use all of it as the transcript. A
-      worker that exits non-zero, and whose only result states an error, leaves no transcript: the
-      result's text stays the failure reason, and the transcript of an earlier run is not replaced.
+      worker that exits non-zero, having reported nothing but errors, leaves no transcript: the last
+      error stays the failure reason, and the transcript of an earlier run is not replaced.
 - [x] 1.4 In `src/execute.ts`, have `claudeWorker` join the refused calls of every `result` event, in
       order, leaving out a call whose `tool_use_id` is already listed, so that the run's record holds
       them all, with the setting that would permit each.
+- [x] 1.5 In `src/execute.ts`, keep, for each result before a worker's last, whether it stated an error,
+      and give a run that changed nothing an `explanation`: the text of every result that states no
+      error.
+- [x] 1.6 In `src/handoff.ts`, have the handoff for a run that changed nothing quote that `explanation`
+      after Igor's own lines, and cut it where it is longer than 4,000 characters. Put a zero-width
+      space after the `<` of each `<!--`, so that no marker is recognized. Remove `declineReason` from
+      `src/loop.ts`: it picked the one paragraph of the report that the handoff used to hold. The
+      handoff opens with this line, here for a role named `triage`. Its second sentence is there only
+      where a person handed the item over:
+
+      ```text
+      **triage** looked into this and released it. To have it try again, add the `igor:triage` label again.
+      ```
+
+      The line that introduces the quotation, with an empty line after it, is the first of these two, or
+      the second where the report is cut:
+
+      ```text
+      Its report:
+      The start of its report, which is too long to post whole:
+      ```
 
 ## 2. Tests
 
@@ -33,9 +54,9 @@
       check its own change*, tagged with that scenario, and one that the whole text of 1.1 is there.
       The conflict test reads the system prompt that a run resolving a conflict gives its worker.
 - [x] 2.2 In `test/execute.test.ts`, write one test for each scenario of *A worker's command has
-      time to finish in the foreground*, *The transcript holds every result a worker gave*, *The
-      last result describes how a run ended* and *A run's refused calls come from every result*,
-      tagged with that scenario.
+      time to finish in the foreground*, *The transcript holds every result a worker gave*, *A
+      failed worker's errors are no transcript*, *The last result describes how a run ended* and *A
+      run's refused calls come from every result*, tagged with that scenario.
 - [x] 2.3 Adam runs this, which takes 11 minutes, to check that the 25-minute limit of task 1.2 keeps
       a command in the foreground past both of Claude Code's own limits (2 minutes for a command
       given no limit, and 10 minutes as the longest limit a command can be given), and that it
@@ -53,6 +74,9 @@
         ! grep -qE 'moved to the background|running in background|"run_in_background": ?true' run.ndjson
       then echo PASS; else echo "FAIL: see $PWD/run.ndjson"; fi
       ```
+- [x] 2.4 In `test/handoff.test.ts` and `test/loop.test.ts`, write a test for each scenario of *A
+      handoff with nothing changed quotes the worker's report*, *A very long report is cut, and the
+      handoff says so* and *Igor never obeys or recognizes quoted words*, tagged with that scenario.
 
 ## 3. Docs
 

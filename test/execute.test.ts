@@ -1785,6 +1785,16 @@ describe('a run that gives more than one result', () => {
     expect(result.transcript).toBe(REPORT)
   })
 
+  // @scenario task-execution: A failed worker reported nothing but errors
+  it('leaves no transcript for a worker that failed with nothing but errors to show', async () => {
+    for (const first of [failed('API Error: 500'), ok('')]) {
+      const { result } = await runGiving(`${emits(first, failed('API Error: 529'))}\nprocess.exitCode = 1`)
+      expect(result.outcome).toBe('failed')
+      expect(result.reason).toBe('API Error: 529')
+      expect(result.transcript).toBe('')
+    }
+  })
+
   it('leaves no transcript for a worker that failed on its only result', async () => {
     // Its text is the failure reason. As a transcript it would replace the one an earlier run wrote.
     const { result } = await runGiving(`${emits(failed('Not logged in'))}\nprocess.exitCode = 1`)
@@ -1828,6 +1838,12 @@ describe('a run that gives more than one result', () => {
     expect(result.outcome).toBe('produced')
     expect(result.costUsd).toBe(0.03)
     expect(result.transcript).toBe(`API Error: 500\n\n${REPORT}`)
+  })
+
+  it('explains a run that changed nothing without the results that state an error', async () => {
+    const { result } = await runGiving(emits(failed('API Error: 500'), ok(REPORT), ok(FOLLOW_UP)), [])
+    expect(result.explanation).toBe(`${REPORT}\n\n${FOLLOW_UP}`)
+    expect(result.transcript).toBe(`API Error: 500\n\n${REPORT}\n\n${FOLLOW_UP}`)
   })
 
   // @scenario task-execution: The last of two results states no error

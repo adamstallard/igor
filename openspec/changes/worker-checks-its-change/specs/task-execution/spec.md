@@ -79,14 +79,25 @@ worker that is silent for longer.
 ### Requirement: The transcript holds every result a worker gave
 
 Where a worker emits more than one `result` event, the run's transcript SHALL hold the text of each,
-in order. Claude Code gives the worker another turn, with its own result, when a background command
-ends after the worker's turn has.
+in order, except where *A failed worker's errors are no transcript* says there is none. Claude Code gives the worker another turn, with its own result, when a background command
+ends only after the worker's turn.
 
 #### Scenario: A follow-up result does not replace the first
 
 - **WHEN** a worker emits a result that describes its change, and then a second one after a background
   command ends
 - **THEN** the transcript holds the first result's text, followed by the second's
+
+### Requirement: A failed worker's errors are no transcript
+
+A worker that exits non-zero SHALL leave no transcript where every result with text states an error, so
+that the item's transcript from an earlier run is not replaced.
+
+#### Scenario: A failed worker reported nothing but errors
+
+- **WHEN** a worker emits two results that both state an error, and exits non-zero
+- **THEN** the run leaves no transcript
+- **AND** its reason is the second result's error
 
 ### Requirement: The last result describes how a run ended
 

@@ -17,7 +17,7 @@ import type {
 import type { Role } from '../src/role.js'
 import { blobSha, type TreeProvider, type WorkingTree, type ChangedFile, type MergeState, type BaseChange } from '../src/worktree.js'
 import {
-  catchUpItem, declineReason, dropDeferred, dropStopped, oneFetchPerItem, recordDecisions, runItem,
+  catchUpItem, dropDeferred, dropStopped, oneFetchPerItem, recordDecisions, runItem,
   type CommentSource, type CycleReport, type ItemDeps,
 } from '../src/loop.js'
 import { defer, NO_DEFERRALS, shouldDefer } from '../src/deferred.js'
@@ -297,7 +297,7 @@ describe('an Igor never goes silent on something it claimed', () => {
     const { d } = deps({ changes: [{ path: 'a.ts', kind: 'modified', content: 'x' }], produceThrows: true })
     const r = await runItem(d, candidate(), role(), 'igor-bot', {
       ...noWait,
-      worker: async () => ({ earlierResults: ['Fixed it.'], result: 'The tests pass.', total_cost_usd: 0.02 }),
+      worker: async () => ({ earlierResults: [{ text: 'Fixed it.', isError: false }], result: 'The tests pass.', total_cost_usd: 0.02 }),
     })
     expect(r.execution?.transcript).toBe('Fixed it.\n\nThe tests pass.')
   })
@@ -667,20 +667,44 @@ describe('what the run is given reaches the worker and the artifact', () => {
 })
 
 describe('the worker explains its own refusal', () => {
-  it('lifts the reason out of the report rather than leaving it in the transcript', async () => {
-    // Nobody reading the issue opens the transcript, so the one useful sentence has to travel.
+  /** The comment left on an item whose worker changed nothing and gave these results, in order. */
+  const commentAfter = async (...results: { text: string; isError?: boolean }[]) => {
     const { d, posts } = deps({ changes: [] })
+    const last = results.pop()!
     await runItem(d, candidate(), role(), 'igor-bot', {
       ...noWait,
       worker: async () => ({
-        result:
-          'No changes made — no edits to the tree.\n\n**Why:** the issue asks me to fix ' +
-          '`src/api/client.ts`, but that file does not exist in this repository.',
+        earlierResults: results.map((r) => ({ text: r.text, isError: r.isError === true })),
+        result: last.text,
+        is_error: last.isError === true,
         total_cost_usd: 0.07,
       }),
     })
-    expect(posts.at(-1)).toContain('does not exist in this repository')
-    expect(posts.at(-1)).not.toMatch(/could not get past/)
+    return posts.at(-1)!
+  }
+
+  // @scenario graceful-handoff: The explanation is in the second paragraph
+  it('posts every paragraph of the report, so the explanation is never left in the transcript', async () => {
+    const why = 'The issue asks me to fix `src/api/client.ts`, but that file does not exist in this repository.'
+    const comment = await commentAfter({ text: `No changes made, so there are no edits to the tree.\n\n${why}` })
+    expect(comment).toContain(`> No changes made, so there are no edits to the tree.\n>\n> ${why}`)
+    expect(comment).not.toMatch(/could not get past/)
+  })
+
+  // @scenario graceful-handoff: A result states an error
+  it('leaves out a result that states an error, and keeps the others in order', async () => {
+    const comment = await commentAfter(
+      { text: 'First.' }, { text: 'API Error: 500 Internal server error', isError: true }, { text: 'Last.' },
+    )
+    expect(comment).toContain('> First.\n>\n> Last.')
+    expect(comment).not.toContain('API Error')
+  })
+
+  // @scenario graceful-handoff: Nothing is left to post
+  it('falls back to a plain statement when all the worker gave was an error', async () => {
+    const comment = await commentAfter({ text: 'API Error: 500 Internal server error', isError: true })
+    expect(comment).toMatch(/found nothing it could usefully change/)
+    expect(comment).not.toMatch(/API Error|report:/)
   })
 
   it('falls back to a plain statement when the worker said nothing', async () => {

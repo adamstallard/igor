@@ -35,27 +35,6 @@ import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
  */
 
 /**
- * Pulls the explanation out of a worker's report, which opens with a heading or a bare
- * statement and then elaborates. The first substantial paragraph is the answer; the rest is
- * detail the transcript keeps.
- */
-export function declineReason(transcript: string, limit = 400): string {
-  const cleaned = transcript
-    .split('\n')
-    .filter((l) => !/^\s*(#|\*\*Why:\*\*\s*$)/.test(l))
-    .join('\n')
-    .replace(/\*\*Why:\*\*\s*/i, '')
-    .trim()
-  if (cleaned === '') return 'it read this and found nothing it could usefully change'
-  const paragraphs = cleaned.split(/\n\s*\n/).filter((p) => p.trim().length > 40)
-  const first = (paragraphs[0] ?? cleaned).replace(/\s+/g, ' ').trim()
-  if (first.length <= limit) return first
-  const cut = first.slice(0, limit)
-  const at = cut.lastIndexOf('. ')
-  return at > limit / 2 ? cut.slice(0, at + 1) : `${cut.trimEnd()}…`
-}
-
-/**
  * What was left behind, for whoever took the item over. Deliberately makes no request: an Igor
  * that lost an item should not then appear in someone's review queue over it.
  */
@@ -546,16 +525,16 @@ async function runClaimedItem(
       // "Nothing to do" still owes an explanation. The Igor claimed the item, so releasing it
       // unchanged and unremarked leaves it looking handled when nobody has handled it. It is
       // not a failure in the sense of something breaking, so it should not read as one.
-      // The worker's own account of why it declined is the most useful sentence available,
-      // and it is otherwise only in the transcript, which nobody reading the item will open.
+      // The worker's own account of why it declined is the most useful text available, and it is
+      // otherwise only in the transcript, which nobody reading the item will open.
       //
-      // Whatever the run earned, in full: a worker that could not start for an unset seat
-      // token and one the allowlist stopped both hand back here, and a run can carry more
-      // than one key. Taking any single one of them parks the item behind the others.
+      // Every configuration key the run proved wrong goes into the handoff, never only one: a
+      // person who fixed just that one would have the next run stopped by another. Both a worker
+      // that could not start for an unset seat token and one the allowlist stopped end up here.
       const cures = execution.cures ?? []
       const reason: HandoffReason =
         execution.outcome === 'nothing-to-do'
-          ? { kind: 'nothing-to-do', detail: declineReason(execution.transcript) }
+          ? { kind: 'nothing-to-do', detail: execution.explanation ?? '' }
           : { kind: 'failure', detail: execution.reason, ...(cures.length === 0 ? {} : { cures }) }
       const out = await handOffFrom(tracker, candidate, role, identity, claim, reason, execution)
       return {

@@ -68,7 +68,9 @@ export type HandoffReason =
        */
       next?: 'retry' | 'published'
     }
-  // Looking carefully and finding nothing is a result, not a breakdown, and reads as one.
+  // Looking carefully and finding nothing is a result, not a breakdown, and reads as one. `detail`
+  // holds the text of each `result` event in which the worker stated no error, uncut. It is empty where
+  // no such event has text.
   | { kind: 'nothing-to-do'; detail: string }
 
 export interface Handoff {
@@ -289,6 +291,54 @@ export function noCapacity(
   )
 }
 
+/**
+ * The most of a worker's report that one handoff posts, in characters. It is there only to keep a
+ * runaway report from filling the page. It is well under the 65,536 that GitHub accepts in one comment.
+ */
+export const REPORT_LIMIT = 4_000
+
+/**
+ * The start of a report longer than `REPORT_LIMIT`, cut in the second half of the limit, because a cut
+ * in the first half would drop most of the text that fits. It is cut at the last end of a paragraph
+ * there. Where no paragraph ends there, it is cut at the last end of a line, or else between two
+ * words, or else at the limit.
+ */
+function startOf(report: string): string {
+  const at = ['\n\n', '\n', ' ']
+    .map((end) => report.lastIndexOf(end, REPORT_LIMIT))
+    .find((end) => end >= REPORT_LIMIT / 2)
+  // A cut at the limit itself can leave half of an emoji, which the `replace` removes.
+  return (at === undefined ? report.slice(0, REPORT_LIMIT).replace(/[\uD800-\uDBFF]$/, '') : report.slice(0, at)).trimEnd()
+}
+
+/**
+ * The worker's report as a Markdown quotation, with the line that introduces it.
+ *
+ * **Keep the quotation.** Where it ends, so does any code block or HTML tag that the report leaves
+ * open. And `isStop` skips a quoted line, so a report that says "@igor-bot stop" stops nobody.
+ *
+ * Igor recognizes its own comments by markers such as `<!-- igor:claim -->`, so each `<!--` gets a
+ * zero-width space after the `<`. Don't use `&lt;` instead: inside a code block it is shown as typed.
+ */
+function quoted(report: string): string[] {
+  // A line of nothing but spaces is emptied, because `startOf` finds a paragraph's end by looking for
+  // an empty line.
+  const text = report
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => (line.trim() === '' ? '' : line))
+    .join('\n')
+    .replace(/^\n+/, '')
+    .trimEnd()
+  const cut = text.length > REPORT_LIMIT
+  const lines = (cut ? startOf(text) : text).split('\n')
+  return [
+    cut ? 'The start of its report, which is too long to post whole:' : 'Its report:',
+    '',
+    ...lines.map((line) => (line === '' ? '>' : `> ${line.replaceAll('<!--', '<\u200B!--')}`)),
+  ]
+}
+
 export function composeHandoff(role: Role, candidate: Candidate, handoff: Handoff, now: number = Date.now()): string {
   const reason = handoff.reason
   const directed = handoff.directed === true
@@ -318,12 +368,18 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
     reason.kind === 'budget'
       ? noCapacity(reason, now) + (directed ? `. ${relabel}` : '')
       : reason.kind === 'nothing-to-do'
-        ? directed
-          ? `${reason.detail.replace(/\.$/, '')}. ${relabel}`
-          : reason.detail
+        ? 'it read this and found nothing it could usefully change' + (directed ? `. ${relabel}` : '')
         : // Another layer's sentence, and several of them end in a full stop of their own —
           // the seat's "export it." among them, which the reader then meets as "export it.."
           `it hit something it could not get past: ${reason.detail.replace(/\.$/, '')}. ${tail}`
+
+  const report = reason.kind === 'nothing-to-do' && reason.detail.trim() !== '' ? quoted(reason.detail) : []
+  const opening =
+    report.length === 0
+      ? `**${role.name}** released this — ${why}.`
+      : `**${role.name}** looked into this and released it.` + (directed ? ` ${relabel}.` : '')
+  // Igor's own lines come first, so that a long report never pushes them out of view.
+  const last = report.length === 0 ? [] : ['', ...report]
 
   const who =
     handoff.suggested.length > 0 ? `${handoff.suggested.join(' or ')} could pick this up.` : ''
@@ -333,13 +389,12 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
   const substantive = handoff.done.length > 1 || handoff.artifact !== undefined
   if (!substantive) {
     const nothing = handoff.remaining[0] ?? 'nothing was done'
-    return [`**${role.name}** released this — ${why}.`, '', `Still to do: ${nothing}.`, who]
-      .filter((l) => l !== '')
-      .join('\n')
+    const lines = [opening, `Still to do: ${nothing}.`, who].filter((l) => l !== '')
+    return [...lines, ...last].join('\n')
   }
 
   const lines = [
-    `**${role.name}** released this — ${why}.`,
+    opening,
     '',
     `**Done:** ${handoff.done.join(', ')}.`,
     `**Left:** ${handoff.remaining.join('; ')}.`,
@@ -348,7 +403,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
     lines.push(`**Partial work:** ${handoff.artifact.url} — continue from it rather than starting over.`)
   }
   if (who !== '') lines.push('', who)
-  return lines.join('\n')
+  return [...lines, ...last].join('\n')
 }
 
 export interface HandoffOutcome {

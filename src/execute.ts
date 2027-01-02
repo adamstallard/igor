@@ -93,6 +93,12 @@ export interface ExecutionResult {
   refusals: Refusal[]
   transcript: string
   /**
+   * Set where the worker changed nothing: all it reported, without the results that state an
+   * error. Empty where that leaves nothing. It is uncut, so that `composeHandoff`, which
+   * quotes it in the handoff, makes the only cut.
+   */
+  explanation?: string
+  /**
    * What the worker reported. Undefined where it never reported one — a run killed before its
    * terminal event spent real money, and zero would read as a run that was free.
    */
@@ -313,6 +319,12 @@ export function conflictPrompt(
   ].join('\n')
 }
 
+/** One of a worker's results before its last, with whether it stated an error. */
+export interface EarlierResult {
+  text: string
+  isError: boolean
+}
+
 export interface WorkerOutput {
   result?: string
   /**
@@ -323,7 +335,7 @@ export interface WorkerOutput {
    * failure is read, so an earlier result's words must not be added to it. To read all the worker
    * said, use `reportOf`.
    */
-  earlierResults?: string[]
+  earlierResults?: EarlierResult[]
   /** Null, not merely absent, on a run the envelope declines to price. */
   total_cost_usd?: number | null
   is_error?: boolean
@@ -352,9 +364,20 @@ export interface WorkerOutput {
  * because it says nothing.
  */
 export function reportOf(output: WorkerOutput | undefined): string {
-  return [...(output?.earlierResults ?? []), output?.result]
-    .filter((text): text is string => typeof text === 'string' && text.trim() !== '')
-    .join('\n\n')
+  return joined([...(output?.earlierResults ?? []).map((r) => r.text), output?.result])
+}
+
+/**
+ * `reportOf` without the results that state an error. Their text comes from the provider, such as
+ * `API Error: 500`, and explains nothing about the item.
+ */
+function explanationOf(output: WorkerOutput | undefined): string {
+  const earlier = (output?.earlierResults ?? []).filter((r) => !r.isError).map((r) => r.text)
+  return joined(output?.is_error === true ? earlier : [...earlier, output?.result])
+}
+
+function joined(texts: readonly unknown[]): string {
+  return texts.filter((text): text is string => typeof text === 'string' && text.trim() !== '').join('\n\n')
 }
 
 /**
@@ -1080,7 +1103,7 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
       let pending = ''
       let err = ''
       let final: WorkerOutput | undefined
-      const earlierResults: string[] = []
+      const earlierResults: EarlierResult[] = []
       const denials: unknown[] = []
       const withEarlier = (last: WorkerOutput): WorkerOutput => ({
         ...last,
@@ -1124,7 +1147,9 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
         // Every event is progress, whatever its type, and says which window applies next.
         watch.progress(event)
         if (event.type === 'result') {
-          if (typeof final?.result === 'string') earlierResults.push(final.result)
+          if (typeof final?.result === 'string') {
+            earlierResults.push({ text: final.result, isError: final.is_error === true })
+          }
           final = event
           if (Array.isArray(event.permission_denials)) {
             for (const denial of event.permission_denials) {
@@ -1743,11 +1768,11 @@ export async function execute(
         // is handed back to return when capacity does.
         const envelope = error instanceof ExecutionError ? error.output : undefined
         if (error instanceof ExecutionError && error.cure !== undefined) minted.add(error.cure)
-        // A worker that failed with only a result stating an error leaves no transcript. `reason`
-        // or the refusal capture already holds that text, and writing it as the transcript would
-        // replace the item's transcript from an earlier run, which a pull request can link.
-        const onlyAnError = envelope?.earlierResults === undefined && envelope?.is_error !== false
-        const transcript = onlyAnError ? '' : reportOf(envelope)
+        // A failed worker that reported nothing but errors leaves no transcript,
+        // because a transcript of errors would replace the one an earlier run wrote for the item, and a pull
+        // request can link that one. The last result's text is still kept, in `reason` or, on a
+        // budget stop, in `limitEnvelope`.
+        const transcript = explanationOf(envelope) === '' ? '' : reportOf(envelope)
         const limit = usageLimit(envelope)
         if (limit !== undefined) {
           return {
@@ -1884,6 +1909,7 @@ export async function execute(
         changed,
         refusals,
         transcript,
+        explanation: explanationOf(worker),
         ...kept,
         ...cured(),
         reason: 'the worker made no changes',

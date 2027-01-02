@@ -1485,7 +1485,9 @@ other Igors back off, then it goes silent mid-task. So exhaustion must produce a
 state-of-work, remaining steps, and suggested pickups. The Igor writes the handoff from what
 it has already recorded about the run: the steps done and left come from the run's outcome,
 its changed files, its refusals and any artifact, and the suggested pickups are the role's
-reviewers and the item's author. No path makes a model call. The failure that demands a
+reviewers and the item's author. Where the worker changed nothing, the handoff also quotes the
+first 4,000 characters or so of what the worker reported, without the results that state an error.
+Igor never calls a model to write a handoff. The failure that demands a
 handoff, such as an exhausted seat budget, is often one in which no call can be made, and a
 handoff that needed one would fail exactly when it is needed.
 
