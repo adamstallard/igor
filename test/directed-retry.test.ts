@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Candidate, Source, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
+import { stubGuard } from './support/guard.js'
 
 vi.mock('../src/state.js', () => ({
   readState: async () => undefined, writeState: async () => true, appendRecord: async () => {},
@@ -36,7 +37,7 @@ describe('a directed item whose run fails before the worker', () => {
       holderSetBy: async () => ({ self: false, by: 'adam', at: '2026-10-10T11:00:00Z' }),
       linkage: () => 'Closes #1',
     } as unknown as Tracker
-    const deps = { tracker, codeHost: { name: 'github' }, trees: { name: 'x', provision: async () => { throw new Error('clone failed: 503') } }, destination: 'o/state' } as never
+    const deps = { tracker, codeHost: { name: 'github' }, trees: { name: 'x', provision: async () => { throw new Error('clone failed: 503') } }, destination: 'o/state', guard: stubGuard() } as never
 
     const first = await planCycle(deps, role, { identity: ME, preview: true })
     const run = await runItem(deps, item(), role, ME, { claim: { directed: true } })

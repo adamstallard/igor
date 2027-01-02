@@ -28,6 +28,7 @@ const SPAWNING = [
   'test/redact-corpus.test.ts',
   'test/store.test.ts',
   'test/triage.test.ts',
+  'test/visibility.test.ts',
   'test/without-gh.test.ts',
   'test/worktree.test.ts',
 ]

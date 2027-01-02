@@ -9,14 +9,16 @@ import { capacityFor, spendInInstance, spentFor, type Observation } from '../src
 import { claimMessage, stopReceipt } from '../src/claiming.js'
 import { CONDITION_DEFAULTS, conditionOf, conditionsFrom, roleConditions } from '../src/conditions.js'
 import { GitHubTracker } from '../src/github-adapter.js'
-import { dropStopped, findDirected } from '../src/loop.js'
+import { dropStopped } from '../src/loop.js'
 import { redact, stringifyRedacted } from '../src/redact.js'
 import type { Role } from '../src/role.js'
+import { sortHandedOver } from './support/guard.js'
 
 /**
  * A value the state branch holds, or a text the Igor posted, was redacted when it was written. A
  * credential-named variable can hold a value that is no secret, such as a seat's name or a
- * Discord server's id, so each of these reads compares what it reads with the redacted form of what it holds.
+ * Discord server's id. So the code tested here compares a stored value with the redacted form of
+ * the seat, key or link it is looking for.
  */
 const VARIABLE = 'IGOR_TEST_STORED_FORM_TOKEN'
 const SEAT = 'teamseat01'
@@ -109,7 +111,7 @@ describe("the Igor's own comment, whose marker was redacted when it was posted",
   const cycle = (holders: string[], comments: Comment[], over: Partial<Candidate> = {}) => {
     const item = { id: 'github:o/r#1', tracker: 'github', repo: 'o/r', native: '1', state: 'open', holders, ...over } as unknown as Candidate
     const tracker = { directed: async () => [item], holderSetBy: async () => handed, commentsSince: async () => comments }
-    return findDirected(tracker as unknown as Tracker, frontend, ME, holding, { failures: [] })
+    return sortHandedOver(tracker as unknown as Tracker, frontend, ME, holding, { failures: [] })
   }
   /** A comment by this Igor, redacted as `GitHubTracker.report` redacts it before posting. */
   const posted = (body: string, minutes: number): Comment => ({ author: ME, at: ago(minutes), body: redact(body), accounts: {} })
@@ -164,6 +166,7 @@ describe('a stored value read back where a credential-named variable holds a wor
     delete process.env[PLACEHOLDER]
   })
 
+  // Redacting text that is already redacted changes nothing.
   // @scenario task-execution: Text redacted twice is redacted once
   it('is redacted once, so a condition rebuilt from stored rows is still found', () => {
     const rows = [30, 20, 10].map(

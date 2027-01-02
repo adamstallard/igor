@@ -142,6 +142,11 @@ describe('pruning', () => {
     expect(kept).toContain('i0')
     expect(kept).not.toContain('i519')
   })
+
+  it('happens each time a handoff is recorded', () => {
+    const state = { ...NO_DEFERRALS, items: Object.fromEntries([aged('b', 31)]) }
+    expect(Object.keys(defer(state, candidate(), 'x', NOW).items)).toEqual(['github:o/r#7'])
+  })
 })
 
 describe('which outcomes are about the item', () => {

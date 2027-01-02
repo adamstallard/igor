@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate, InFlight, Source, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
+import { stubGuard } from './support/guard.js'
 
 /**
  * The state branch, in memory. `planCycle` reads and writes the watermark through these, and
@@ -63,7 +64,7 @@ function deps(items: Candidate[], unreadable: (c: Candidate) => boolean) {
       return []
     },
   } as unknown as Tracker
-  return { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
+  return { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never
 }
 
 const none = () => false
@@ -147,7 +148,7 @@ describe('one comment fetch per candidate', () => {
         return (spoken[c.id] ?? []).filter((m) => Date.parse(m.at) >= Date.parse(since))
       },
     } as unknown as Tracker
-    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never, reads }
+    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never, reads }
   }
 
   it('reads an item that is both awake and deferred once', async () => {
@@ -313,7 +314,7 @@ describe('an item nobody examined holds the mark below it', () => {
       holderField: { holds: 'list', distinctFromAssignee: true },
       directed: async () => [],
     } as unknown as Tracker
-    return { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
+    return { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never
   }
 
   const mark = (repo = 'o/r') =>
@@ -442,7 +443,7 @@ describe('a cycle with no seat to pay for triage', () => {
       calls.triaged += 1
       return triage(cs, system, model)
     }
-    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never, calls, counted }
+    return { d: { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never, calls, counted }
   }
 
   const mark = () =>
@@ -813,7 +814,7 @@ describe('a tie the cap falls on in another source', () => {
       holderField: { holds: 'list', distinctFromAssignee: true },
       directed: async () => [],
     } as unknown as Tracker
-    const d = { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
+    const d = { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never
     const asked: string[] = []
     const watch: typeof triageBatch = async (cs, system, model) => {
       asked.push(...cs.map((c) => c.id))
@@ -985,7 +986,7 @@ describe('an artifact of the Igor\'s own that stopped merging', () => {
     } as unknown as Tracker
 
     const report = await planCycle(
-      { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never,
+      { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never,
       role(),
       { now: NOW, identity: 'igor-bot', triage },
     )
@@ -1015,7 +1016,7 @@ describe('an artifact of the Igor\'s own that stopped merging', () => {
       directed: async () => [],
     } as unknown as Tracker
     const answered = await planCycle(
-      { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never,
+      { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never,
       role(),
       { now: NOW, identity: 'igor-bot', triage },
     )
@@ -1064,7 +1065,7 @@ describe('a catch-up must not move the watermark', () => {
       directed: async () => [],
     } as unknown as Tracker
     const report = await planCycle(
-      { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never,
+      { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never,
       role(),
       { now: NOW, identity: 'igor-bot', triage },
     )
@@ -1081,7 +1082,7 @@ describe('a catch-up must not move the watermark', () => {
     const report = await planCycle(deps([withArtifact(7, 40)], none), role(), {
       now: NOW, identity: 'igor-bot', triage,
     })
-    await recordDecisions('o/state', role(), report, async (_r, _p, value) => {
+    await recordDecisions('o/state', role(), report, stubGuard(), async (_r, _p, value) => {
       written.push(value)
     })
     const decisions = (written[0] as { decisions: { item: string; stage: string }[] }).decisions
@@ -1098,7 +1099,7 @@ describe('a catch-up must not move the watermark', () => {
     const written: unknown[] = []
     const second = await planCycle(deps([item], none), role(), { now: NOW, identity: 'igor-bot', triage })
     expect(second.fresh).toBe(0)
-    await recordDecisions('o/state', role(), second, async (_r, _p, value) => {
+    await recordDecisions('o/state', role(), second, stubGuard(), async (_r, _p, value) => {
       written.push(value)
     })
     expect(written).toHaveLength(1)

@@ -2,7 +2,7 @@ import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
-import { claudeWorker, DENIED_COMMAND_LIMIT, denialsFrom, PR_BODY_LIMIT, prBody } from '../src/execute.js'
+import { claudeWorker, DENIED_COMMAND_LIMIT, denialsFrom, PR_BODY_LIMIT, prBody, transcriptPointer } from '../src/execute.js'
 import { gh } from '../src/gh.js'
 import { declineReason } from '../src/loop.js'
 import { rememberSecret } from '../src/redact.js'
@@ -10,7 +10,7 @@ import { parseEnvelope, parseVerdict } from '../src/triage.js'
 import { tempDir } from './tmp.js'
 
 const SECRET = 'Qz7hunter2-registered-value-that-is-long'
-/** What a cut would leave of the secret, were the text cut before it was redacted. */
+/** The start of the secret. It would show in any text cut before it was redacted. */
 const FIRST_PART = SECRET.slice(0, 5)
 
 beforeEach(() => rememberSecret(SECRET))
@@ -62,7 +62,7 @@ describe('text is redacted before it is cut', () => {
   // @scenario task-execution: A secret that straddles a cut does not leak its first part
   it("a worker's summary in a pull request's body", () => {
     const item = { tracker: 'github', repo: 'o/r', native: '7' } as Candidate
-    const body = prBody('Closes #7', across(PR_BODY_LIMIT), item)
+    const body = prBody('Closes #7', across(PR_BODY_LIMIT), transcriptPointer(item, { destination: 'acme/lore', isPublic: false }))
     expect(body).toContain(`\n\n${kept(PR_BODY_LIMIT).trimEnd()}\n\n_Full transcript`)
   })
 
@@ -84,7 +84,8 @@ describe('text is redacted before it is cut', () => {
     expect(message).not.toContain(FIRST_PART)
   })
 
-  // The cut here takes the JSON object out of the reply, so it can leave the middle of a secret.
+  // `parseVerdict` keeps only the reply's JSON object, so a secret with braces in it could be cut
+  // down to its middle.
   // @scenario task-execution: A secret that straddles a cut does not leak its first part
   it.each([
     ['is not JSON', 'Zx9first{Wv8middle}Uu7last', 'verdict is not JSON'],

@@ -1,6 +1,7 @@
 import type { SpendRecord } from './budget.js'
 import { storedForm } from './redact.js'
 import { SWEEP_AFTER_MS } from './sweep.js'
+import { cureOf, type Visibility } from './visibility.js'
 
 /**
  * Conditions: an Igor stuck on its own configuration, recorded against the key that would cure
@@ -60,17 +61,23 @@ export const COUNTED_NOT_GRADED =
 
 /** What a condition stops. Derived from the key, never declared beside it. */
 export interface Scope {
-  kind: 'role' | 'seat' | 'igor'
-  /** The role, the seat, or the Igor's App identity, which is its role's name. */
+  kind: 'role' | 'seat' | 'igor' | 'repo'
+  /** The role, the seat, the Igor's App identity, which is its role's name, or the repository. */
   name: string
 }
 
 /**
  * The scope a cure key names: `role:<name>:<setting>` a role, `seat:<id>:<setting>` every role
- * drawing on that seat, and `app:<identity>:credential` the Igor acting as that App. A key of any
- * other shape names no scope, and nothing stops on it.
+ * drawing on that seat, and `app:<identity>:credential` the Igor acting as that App.
+ *
+ * `repo:<owner>/<name>:visibility` names a repository less visible than the lore store. Nothing
+ * stops on it: each cycle reads the visibility itself and skips that repository's items.
+ *
+ * A key of any other shape names no scope, and nothing stops on it.
  */
 export function scopeOf(key: string): Scope | undefined {
+  const repo = /^repo:([^:]+):visibility$/.exec(key)
+  if (repo !== null) return { kind: 'repo', name: repo[1]! }
   const match = /^(role|seat|app):(.+):([^:]+)$/.exec(key)
   if (match === null) return undefined
   const kind = match[1] === 'app' ? 'igor' : (match[1] as 'role' | 'seat')
@@ -91,13 +98,31 @@ export function appCredentialKey(identity: string): string {
   return `app:${identity}:credential`
 }
 
+/** The key a repository less visible than the lore store opens. */
+export function repoConditionKey(repo: string): string {
+  return `repo:${repo}:visibility`
+}
+
+/** What the read that opened a repository's visibility condition found. */
+export interface Opened {
+  /** The role whose Igor made the read. */
+  role: string
+  /** `sourceKey` of the source that returned the item whose repository was read. Absent where no source did. */
+  source?: string
+  store: string
+  storeVisibility: Visibility
+  visibility: Visibility
+}
+
 /**
- * Occurrences that stop the scope. A refused App credential stops at its first: `app-identity`
- * requires an Igor whose App is refused to take no new item, and a refused App can do nothing on
- * GitHub, so no item it took could find the cure.
+ * Occurrences that stop the scope. A refused App credential stops at its first: the `app-identity`
+ * spec says that an Igor takes no new item while GitHub refuses its App, and a refused App can do
+ * nothing on GitHub, so no item it took could find the cure. A repository's visibility opens at its first
+ * mismatch too: GitHub states the visibility, so one read is enough.
  */
 function thresholdFor(key: string, settings: ConditionSettings): number {
-  return scopeOf(key)?.kind === 'igor' ? 1 : settings.threshold
+  const kind = scopeOf(key)?.kind
+  return kind === 'igor' || kind === 'repo' ? 1 : settings.threshold
 }
 
 export interface Condition {
@@ -118,10 +143,13 @@ export interface Condition {
   state: 'counting' | 'open' | 'due' | 'probing'
   /** When one item may be taken to find out. Absent for a condition a check clears instead. */
   probeAt?: string
+  /** For a repository's visibility: what the row that opened it holds. */
+  opened?: Opened
 }
 
 /** Whether the condition keeps its scope from taking a new item. */
-export const stops = (c: Condition): boolean => c.state === 'open' || c.state === 'probing'
+export const stops = (c: Condition): boolean =>
+  c.scope.kind !== 'repo' && (c.state === 'open' || c.state === 'probing')
 
 /** A run row carries no `kind`. Every other row says what it is. */
 const isRun = (row: SpendRecord): boolean => row.kind === undefined
@@ -200,6 +228,7 @@ export function conditionOf(
   let first = ''
   let last = ''
   let discriminator: string | undefined
+  let opening: SpendRecord | undefined
   for (let i = rows.length - 1; i >= 0; i--) {
     const row = rows[i]!
     if (!observes(row, key, scope)) continue
@@ -220,6 +249,7 @@ export function conditionOf(
     }
     count++
     first = row.at
+    opening = row
   }
   if (count === 0) return undefined
   if (named && current !== discriminator) return undefined
@@ -230,12 +260,25 @@ export function conditionOf(
   // An Igor's own credential is checked by `serve`'s mint attempt, which spends no item, so it
   // has no cooldown to wait out and no probe item to take.
   if (scope.kind === 'igor') return { ...base, state: 'open' }
+  if (scope.kind === 'repo') {
+    const opened = openedBy(opening)
+    return { ...base, state: 'open', ...(opened === undefined ? {} : { opened }) }
+  }
 
   const cooldown = Math.min(settings.cooldownMs * 2 ** (count - threshold), settings.maxCooldownMs)
   const probeAt = Date.parse(last) + cooldown
   const timed = { ...base, probeAt: new Date(probeAt).toISOString() }
   if (now < probeAt) return { ...timed, state: 'open' }
   return { ...timed, state: probeRunning(rows, key, newest, now) ? 'probing' : 'due' }
+}
+
+/** What an opening row holds, or nothing where it lacks a part. */
+function openedBy(row: SpendRecord | undefined): Opened | undefined {
+  const { role, source, store, storeVisibility, visibility } = row ?? {}
+  if (role === undefined || store === undefined || storeVisibility === undefined || visibility === undefined) {
+    return undefined
+  }
+  return { role, ...(source === undefined ? {} : { source }), store, storeVisibility, visibility }
 }
 
 /**
@@ -318,6 +361,13 @@ export function cureFor(key: string): string {
 
 /** The condition in one sentence: what stopped, since when, and what happens next. */
 export function describeCondition(c: Condition): string {
+  if (c.opened !== undefined) {
+    const { store, storeVisibility, visibility } = c.opened
+    return (
+      `\`${c.key}\` open since ${c.first}: ${c.scope.name} is ${visibility} and the store ${store} is ` +
+      `${storeVisibility}, so its items are not worked. Cured by ${cureOf(c.scope.name, store, c.opened)}`
+    )
+  }
   const met = `\`${c.key}\` met ${c.count} time${c.count === 1 ? '' : 's'} in a row, the most recent at ${c.last}`
   const next =
     c.state === 'probing'

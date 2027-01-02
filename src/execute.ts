@@ -78,6 +78,8 @@ export interface ExecutionResult {
   artifact?: Artifact
   /** Whether `artifact` was brought up to date rather than opened by this run. */
   caughtUp?: boolean
+  /** Set where this run gave `artifact` a body that names the run's transcript. */
+  namesTranscript?: true
   /**
    * Set only where a worker was handed a conflict and resolved it. Absent on a catch-up whose
    * merge came out clean: claiming a resolution there would claim work nobody did.
@@ -1172,6 +1174,11 @@ export interface TranscriptStore {
   destination: string
   /** Whether it may be named in a pull request anyone can read. */
   isPublic: boolean
+  /**
+   * Reads the visibility of the store and of each of `repos` anew, and says whether a transcript with
+   * those repositories' content may be written to the store.
+   */
+  mayHold: (repos: readonly string[]) => Promise<boolean>
 }
 
 /**
@@ -1180,9 +1187,9 @@ export interface TranscriptStore {
  * store's name is itself what must not be disclosed. The path is printed either way, because
  * the only repository it names is the one being worked, which the reader is already looking at.
  */
-function transcriptPointer(candidate: Candidate, store?: TranscriptStore): string {
+export function transcriptPointer(candidate: Candidate, store: Pick<TranscriptStore, 'destination' | 'isPublic'>): string {
   const path = transcriptPath(candidate)
-  if (store?.isPublic === true) {
+  if (store.isPublic) {
     const url = `https://github.com/${store.destination}/blob/${STATE_BRANCH}/${path}`
     return `_Full transcript: [\`${path}\`](${url})._`
   }
@@ -1192,13 +1199,12 @@ function transcriptPointer(candidate: Candidate, store?: TranscriptStore): strin
   )
 }
 
-export function prBody(
-  linkage: string,
-  transcript: string,
-  candidate: Candidate,
-  store?: TranscriptStore,
-): string {
-  // The transcript is redacted before the summary is cut from it: `redactedStart` says why.
+/**
+ * A body too long to give whole is cut and ends in `pointer`, the line saying where the full
+ * transcript is. Leave `pointer` out where the body must not name a transcript.
+ */
+export function prBody(linkage: string, transcript: string, pointer?: string): string {
+  // Redacted before the summary is cut from it, because redaction cannot match half a secret.
   const summary = redact(stripLinkage(transcript, linkage))
   if (summary.length <= PR_BODY_LIMIT) {
     return summary === '' ? linkage : `${linkage}\n\n${summary}`
@@ -1207,7 +1213,7 @@ export function prBody(
   const cut = summary.slice(0, PR_BODY_LIMIT)
   const atSentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'))
   const kept = atSentence > PR_BODY_LIMIT / 2 ? cut.slice(0, atSentence + 1) : cut.trimEnd()
-  return `${linkage}\n\n${kept}\n\n${transcriptPointer(candidate, store)}`
+  return [linkage, kept, ...(pointer === undefined ? [] : [pointer])].join('\n\n')
 }
 
 export interface ExecuteOptions {
@@ -2043,12 +2049,18 @@ export async function execute(
     // `artifact` is undefined here (a catch-up took the resolution path above), so the tree was
     // cloned at no ref, the default branch.
     const baseSha = await tree.head?.()
+    // The store's and the repository's visibility are read here, just before publishing, because
+    // either can have changed while the worker ran.
+    const pointer =
+      options.store !== undefined && (await options.store.mayHold([candidate.repo]))
+        ? transcriptPointer(candidate, options.store)
+        : undefined
     const opened = await codeHost.produce({
       repo: candidate.repo,
       branch: branchFor(role, candidate, options.branchPrefix),
       ...(baseSha === undefined ? {} : { baseSha }),
       title: candidate.title,
-      body: prBody(linkage, transcript, candidate, options.store),
+      body: prBody(linkage, transcript, pointer),
       files,
       deletions,
       reviewers: lost ? [] : role.reviewers,
@@ -2119,9 +2131,11 @@ export async function recordExecution(
   candidate: Candidate,
   role: Role,
   result: ExecutionResult,
+  content: 'keep' | 'withhold',
   seat?: string,
   notice: (error: unknown) => void = () => {},
 ): Promise<void> {
+  const keep = content === 'keep'
   const path = transcriptPath(candidate)
   const at = new Date().toISOString()
   // Read once for both the refusal capture and the capacity observation. Each write below is a
@@ -2129,28 +2143,30 @@ export async function recordExecution(
   // read can be under it by the last write. Read twice, the capture would say `week` and the
   // observation `session` about the same refusal.
   const window = limitWindow(result.resetsAt, Date.parse(at))
-  const wroteTranscript = result.transcript.trim() !== ''
+  const writesTranscript = keep && result.transcript.trim() !== ''
 
-  // **The only write that is caught**, and it goes first. The other writes are ordered so the
-  // most valuable lands before one fails (see the comment on the capacity observation, written
-  // last); this one is caught instead, because if it threw it would take the run's ledger row,
-  // transcript and capacity observation with it. It goes first because nobody has yet seen what this provider returns
-  // when it refuses a run for a spent window: `usageLimit`'s patterns, `resetFrom`'s, and where
+  // **The only write that is caught**: if it threw, the run's ledger row, transcript and capacity
+  // observation would be lost with it. The other writes are ordered instead, so the most valuable
+  // lands before one fails (see the comment on the capacity observation, written last).
+  //
+  // It goes first because nobody has yet seen what this provider returns when it refuses a run for a spent window: `usageLimit`'s patterns, `resetFrom`'s, and where
   // the reset phrase sits are all guesses, and this envelope is the first chance to check them.
   // A lost ledger row is one run nobody can account for; a lost envelope means waiting for the
   // next exhausted window, hours or a week away.
   //
-  // Kept whole apart from credentials, which `writeState` redacts from every state-branch
-  // write. `envelope.result` is worker prose about an item and could say anything, but it is
-  // also where the reset phrase is believed to be, so nothing beyond credential redaction may
-  // cut it: that would remove the thing being captured.
+  // Where content is kept, the envelope is written whole apart from credentials, which `writeState`
+  // redacts from every state-branch write. Where it is withheld, the envelope is left out.
+  // `envelope.result` is worker prose about an item
+  // and could say anything, but it is also where the reset phrase is believed to be, so nothing
+  // beyond credential redaction may cut it: that would remove the thing being captured. Where
+  // content is kept, that prose may stand on the branch, as it does in the transcript.
   //
-  // Captured on any run whose envelope named a limit in a field the provider fills, not only a
-  // budget stop: a seat can refuse after the worker has edited files, and that run publishes as
-  // `produced`. A limit named only in the worker's prose is captured only on a budget stop,
-  // where the run's outcome already says it was refused. On any other run that prose is as
-  // likely to come from a worker that crashed while working an item about rate limits, and
-  // those would bury the refusals this directory is for.
+  // This file is written for any run whose envelope named a limit in a field the provider fills,
+  // not only a budget stop: a seat can refuse after the worker has edited files, and that run
+  // publishes as `produced`. Where only the worker's prose names a limit, it is written only on a
+  // budget stop, where the run's outcome already says it was refused. On any other run, such prose
+  // can come from a crash on an item about rate limits, and files for such crashes would bury the
+  // refusals this directory is for.
   const captured = result.limitEnvelope
   if (captured !== undefined && (result.outcome === 'budget' || structuralLimit(captured))) {
     await writeState(
@@ -2181,13 +2197,15 @@ export async function recordExecution(
         matched: limitSignals(captured),
         // Named only where there is one to open. The throw path writes none, and a refusal is
         // exactly where a reader follows the pointer.
-        ...(wroteTranscript ? { transcript: path } : {}),
-        envelope: captured,
+        ...(writesTranscript ? { transcript: path } : {}),
+        ...(keep ? { envelope: captured } : {}),
       },
       `Refusal envelope from ${candidate.id}`,
     ).catch(notice)
   }
 
+  const denied = keep ? [] : (result.denials ?? []).flatMap((d) => (d.cure === undefined ? [] : [d.cure]))
+  const cures = [...new Set([...(result.cures ?? []), ...denied])]
   await appendRecord(
     destination,
     'executions.ndjson',
@@ -2196,15 +2214,15 @@ export async function recordExecution(
       role: role.name,
       ...(seat === undefined ? {} : { seat }),
       outcome: result.outcome,
-      reason: result.reason,
+      ...(keep ? { reason: result.reason } : {}),
       ...(result.artifact ? { artifact: result.artifact.ref, url: result.artifact.url } : {}),
       // `showName`, not `path`: a name that is not valid text is written as its bytes, the same
       // form the reason for refusing it uses. The decoded `path` names no file on disk.
-      changed: result.changed.map((c) => `${c.kind} ${showName(c)}`),
+      ...(keep ? { changed: result.changed.map((c) => `${c.kind} ${showName(c)}`) } : {}),
       // What the resolution undid on purpose, beside what it changed. A reverted base change
       // is invisible in the diff — a restored deletion reads as the file still being there —
       // so the record is where it is legible at all.
-      ...(result.reverts === undefined ? {} : { reverts: result.reverts }),
+      ...(!keep || result.reverts === undefined ? {} : { reverts: result.reverts }),
       refusals: result.refusals,
       // A run that never reported a cost records none: zero would read as a run that was free.
       ...(result.costUsd === undefined ? {} : { costUsd: Number(result.costUsd.toFixed(4)) }),
@@ -2217,10 +2235,13 @@ export async function recordExecution(
       ...(result.stopReason === undefined ? {} : { stopReason: result.stopReason }),
       // Every attempt, not one per cure: a command refused six times is a worker that kept
       // trying, and the count is the difference between a stray call and a blocked run.
-      ...(result.denials === undefined ? {} : { denials: result.denials }),
-      // Every key, not only the first: a run can be refused an action and denied a command, which
-      // are two settings to fix. A record naming one leaves the item failing on the other.
-      ...(result.cures === undefined ? {} : { cures: result.cures }),
+      ...(!keep || result.denials === undefined ? {} : { denials: result.denials }),
+      // The key of every setting that would cure what stopped the run, not only the first: a run can
+      // be refused an action and denied a command, which are two settings to fix. A record naming
+      // one leaves the item failing on the other.
+      // Where the denials are left out, the keys they name are added here: a row that names a key
+      // nowhere would clear that key's condition.
+      ...(cures.length === 0 && result.cures === undefined ? {} : { cures }),
       // The worker's own log outlives its disposable clone; this id names the file to open.
       ...(result.session === undefined ? {} : { session: result.session }),
       ...(result.apiErrorStatus === undefined ? {} : { apiErrorStatus: result.apiErrorStatus }),
@@ -2229,12 +2250,12 @@ export async function recordExecution(
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),
-      transcript: path,
+      ...(keep ? { transcript: path } : {}),
     },
     `Record ${role.name} on ${candidate.id}`,
   )
 
-  if (wroteTranscript) {
+  if (writesTranscript) {
     await writeState(
       destination,
       path,

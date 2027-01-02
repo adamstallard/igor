@@ -14,13 +14,13 @@ vi.mock('../src/role.js', async (a) => ({
   ...(await a<object>()),
   loadRole: () => ({ role: { name: 'frontend', sources: [{ tracker: 'github', repo: 'o/r', query: '' }], lane: {} } }),
 }))
-vi.mock('../src/github.js', async (a) => ({ ...(await a<object>()), repoFromCheckout: async () => 'o/state' }))
+vi.mock('../src/github.js', async (a) => ({ ...(await a<object>()), repoFromCheckout: async () => 'o/state', visibilityOf: async () => 'public' }))
 vi.mock('../src/app.js', async (a) => ({
   ...(await a<object>()),
   startApp: async () => ({ warnings: [], account: { login: 'igor-frontend[bot]', id: 7 }, tokens: { token: async () => 't', permissions: {} } }),
   canWriteWorkflows: () => true,
 }))
-vi.mock('../src/wiring.js', async () => ({ wire: async () => ({ gate: async () => ({}), loreFor: () => [], record: async () => {}, store: {} }) }))
+vi.mock('../src/wiring.js', async () => ({ wire: async () => ({ gate: async () => ({}), loreFor: () => [], record: async () => {}, store: {}, guard: { store: 'acme/lore', role: 'web', read: async () => 'public', conditions: async () => [], append: async () => {} } }) }))
 vi.mock('../src/loop.js', async (a) => ({
   ...(await a<object>()),
   planCycle: async () => {
@@ -28,7 +28,7 @@ vi.mock('../src/loop.js', async (a) => ({
     return {
       returned: 0, fresh: 0, skippedUniversal: 0, skippedLane: 0, skippedStopped: 0, skippedDeferred: 0,
       skippedUnreadable: 0, triaged: 0, failures: [], skipped: [], verdicts: [], toClaim: plan.toClaim,
-      waiting: [{ candidate, reason: 'held by igor:backend', holders: ['igor:backend'] }], stopped: [],
+      waiting: [{ candidate, reason: 'held by igor:backend', holders: ['igor:backend'] }], stopped: [], letGo: [], unread: [], mismatched: [],
       toCatchUp: [], triageCostUsd: 0, triageCostUnreported: 0, untriaged: [], coldStart: false,
     }
   },

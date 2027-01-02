@@ -20,10 +20,12 @@ import { serve, untilSignalled, type ServeEvent } from '../src/serve.js'
 import { labelVerdictFrom } from '../src/github-adapter.js'
 import { tempDir } from './tmp.js'
 import { IGORS } from './igors.js'
+import { stubGuard } from './support/guard.js'
 
-// The loop keeps its state on a branch of its destination, `o/lore` in `deps` below, and reads
-// and writes it over `gh api`. Each call fails here with the 404 GitHub gives for a repository that
-// does not exist. Unmocked, each would start a process, which test/support/no-spawning.ts forbids.
+// `serve` keeps its state on a branch of `o/lore`, which it reads and writes with `gh api`. Here every
+// `gh` call fails, whatever it asks for, because a real one would start a process, which
+// test/support/no-spawning.ts forbids. The failure is GitHub's 404 for a repository that does not
+// exist, so these tests see what `serve` does when it can keep no state.
 vi.mock('../src/gh.js', async (actual) => {
   const real = await actual<typeof import('../src/gh.js')>()
   const missing = async (args: readonly string[]): Promise<never> => {
@@ -107,6 +109,7 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
       caughtUp.push(r)
       return answers.shift() ?? { outcome: 'already-current' }
     },
+    dropLines: async () => {},
     resolve: async (): Promise<string> => 'resolvedsha',
   }
   let provisions = 0
@@ -131,7 +134,7 @@ function deps(found: Candidate[], opts: { searchThrows?: boolean; verdict?: Clai
     },
   }
   return {
-    d: { tracker, codeHost, trees, destination: 'o/lore' } as CycleDeps,
+    d: { tracker, codeHost, trees, destination: 'o/lore', guard: stubGuard() } as CycleDeps,
     searches: () => searches,
     caughtUp: () => caughtUp,
   }

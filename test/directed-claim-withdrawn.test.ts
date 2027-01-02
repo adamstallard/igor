@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Candidate, Source, Tracker } from '../src/adapter.js'
 import type { Role } from '../src/role.js'
 import { claimStuck, claimWithdrawn } from '../src/claiming.js'
+import { stubGuard } from './support/guard.js'
 
 vi.mock('../src/state.js', () => ({
   readState: async () => undefined, writeState: async () => true, appendRecord: async () => {},
@@ -40,7 +41,7 @@ function setup(releaseClears: boolean) {
     holderSetBy: async () => (labels.includes('igor:frontend') ? { self: false, by: 'adam', at: '2026-10-10T11:00:00Z' } : undefined),
     linkage: () => 'Closes #1',
   } as unknown as Tracker
-  const deps = { tracker, codeHost: { name: 'github' }, trees: { name: 'x' }, destination: 'o/state' } as never
+  const deps = { tracker, codeHost: { name: 'github' }, trees: { name: 'x' }, destination: 'o/state', guard: stubGuard() } as never
   return { deps, item, posted }
 }
 

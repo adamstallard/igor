@@ -18,8 +18,8 @@ import { stillHeld } from '../src/claiming.js'
 import type { Role } from '../src/role.js'
 import {
   ABSOLUTE_CEILING_MS, branchFor, claudeWorker, complete, conflictPrompt, DENIED_COMMAND_LIMIT, denialsFrom, describeTool, execute,
-  ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage,
-  TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt,
+  ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution as recordRun, renderProgress, spendByModel, stripLinkage,
+  TOOL_SILENCE_MS, transcriptPointer, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt,
   describeCommand, refusalPath, declarations, DECLARATION_FILE,
   type ExecutionResult, type Progress, type WorkerEvent, type WorkerRunner,
 } from '../src/execute.js'
@@ -27,6 +27,11 @@ import { CAPACITY_PATH } from '../src/capacity.js'
 import { credentialFingerprint } from '../src/budget.js'
 import { blobSha, withTree, type BaseChange, type ChangedFile, type TreeProvider, type WorkingTree } from '../src/worktree.js'
 import { tempDir } from './tmp.js'
+
+/** Records a run whose content nothing withholds. */
+const recordExecution = (
+  store: string, item: Candidate, as: Role, result: ExecutionResult, seat?: string, notice?: (error: unknown) => void,
+): Promise<void> => recordRun(store, item, as, result, 'keep', seat, notice)
 
 /** Where Igor puts the outbox: outside the tree, so the prompt names an absolute path. */
 const OUTBOX = '/tmp/igor-outbox-test'
@@ -150,6 +155,7 @@ function fakeCodeHost(opts: { caughtUp?: CatchUp[] } = {}): {
       asked.push(r)
       return answers.shift() ?? { outcome: 'already-current' }
     },
+    dropLines: async () => {},
     resolve: async (r): Promise<string> => {
       resolved.push(r)
       return 'resolvedsha'
@@ -524,50 +530,46 @@ describe('branch naming', () => {
 
 describe('what a person has to read', () => {
   it('passes a short summary through untouched', () => {
-    expect(prBody('Closes #7', 'Bumped Node 16 to 20.', candidate())).toBe('Closes #7\n\nBumped Node 16 to 20.')
+    expect(prBody('Closes #7', 'Bumped Node 16 to 20.')).toBe('Closes #7\n\nBumped Node 16 to 20.')
   })
 
   it('truncates a long one and points at where the rest lives', () => {
     // Generating text is free and reading it is not. The full transcript is already on the
     // state branch, so repeating it here spends the reviewer's attention for nothing.
     const long = `${'First sentence here. '.repeat(80)}`
-    const body = prBody('Closes #7', long, candidate())
+    const body = prBody('Closes #7', long, transcriptPointer(candidate(), { destination: 'acme/lore', isPublic: false }))
     expect(body.length).toBeLessThan(PR_BODY_LIMIT + 250)
     expect(body).toMatch(/igor-state/)
   })
 
   it('cuts at a sentence rather than mid-word', () => {
     const long = `${'Alpha beta gamma delta. '.repeat(60)}`
-    expect(prBody('Closes #7', long, candidate())).toMatch(/delta\.\n/)
+    expect(prBody('Closes #7', long)).toMatch(/delta\.$/)
   })
 
   it('is just the linkage when the worker said nothing', () => {
-    expect(prBody('Closes #7', '', candidate())).toBe('Closes #7')
+    expect(prBody('Closes #7', '')).toBe('Closes #7')
   })
 
   it('links the transcript on the repository that actually holds it', () => {
     // The transcript is on the lore store, not on the repository the pull request is on, so a
     // pointer naming neither sends the reader looking for a branch that is not there.
-    const body = prBody('Closes #7', wordy(), candidate(), { destination: 'acme/lore', isPublic: true })
+    const body = prBody('Closes #7', wordy(), transcriptPointer(candidate(), { destination: 'acme/lore', isPublic: true }))
     expect(body).toContain('https://github.com/acme/lore/blob/igor-state/transcripts/github/o/r/7.md')
   })
 
   it('names no repository where the store is private', () => {
     // The name is the disclosure the guard exists for, and the link would 404 for an outside
     // reader besides.
-    const body = prBody('Closes #7', wordy(), candidate(), {
-      destination: 'acme/lore-private',
-      isPublic: false,
-    })
+    const body = prBody('Closes #7', wordy(), transcriptPointer(candidate(), { destination: 'acme/lore-private', isPublic: false }))
     expect(body).not.toMatch(/acme|lore-private|https:\/\/github\.com/)
     // The path is safe either way: it holds the worked repository, which the reader is on.
     expect(body).toContain('transcripts/github/o/r/7.md')
   })
 
-  it('discloses nothing where no store is described', () => {
-    const body = prBody('Closes #7', wordy(), candidate())
-    expect(body).not.toMatch(/https:\/\/github\.com/)
-    expect(body).toMatch(/different repository/)
+  it('names no transcript where none may be named', () => {
+    const body = prBody('Closes #7', wordy())
+    expect(body).not.toMatch(/transcript|igor-state/)
   })
 })
 
@@ -630,7 +632,7 @@ describe('the pull request and the ledger point at one transcript', () => {
   it('sends a reader to the file the ledger names', async () => {
     // The path was derived in two places that knew different things, and only one of them
     // knew which repository it was on.
-    const store = { destination: 'acme/lore', isPublic: true }
+    const store = { destination: 'acme/lore', isPublic: true, mayHold: async () => true }
     const { item, result, seen } = await run({}, { worker: verbose, store })
     await recordExecution(store.destination, item, role(), result)
 

@@ -3,6 +3,7 @@ import type { Candidate, Source, Tracker } from '../src/adapter.js'
 import type { Gate } from '../src/budget.js'
 import type { Condition } from '../src/conditions.js'
 import type { Role } from '../src/role.js'
+import { stubGuard } from './support/guard.js'
 
 /** The state branch, in memory: the watermark and the deferrals read back, the decision record kept. */
 const stored = new Map<string, unknown>()
@@ -47,7 +48,7 @@ function deps(items: Candidate[]) {
     search: async () => items,
     commentsSince: async () => [],
   } as unknown as Tracker
-  return { tracker, codeHost: {}, trees: {}, destination: 'o/state' } as never
+  return { tracker, codeHost: {}, trees: {}, destination: 'o/state', guard: stubGuard() } as never
 }
 
 const asked: string[][] = []

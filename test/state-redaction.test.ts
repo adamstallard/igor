@@ -43,6 +43,7 @@ const { appendRecord, writeState } = await import('../src/state.js')
 const { recordExecution } = await import('../src/execute.js')
 const { defer, loadDeferrals, NO_DEFERRALS, saveDeferrals, stillDeferred } = await import('../src/deferred.js')
 const { dropDeferred, recordDecisions } = await import('../src/loop.js')
+const { stubGuard } = await import('./support/guard.js')
 const { recordObservation } = await import('../src/capacity.js')
 const { advance, discoverSource, loadDiscoveryState, saveDiscoveryState, EMPTY_STATE } = await import('../src/discovery.js')
 
@@ -109,7 +110,7 @@ describe('no state-branch write carries a credential from an error message', () 
 
   // @scenario task-execution: A token in a run's failure does not reach the branch
   it("a run row's reason", async () => {
-    await recordExecution('acme/lore', candidate, role, result({ reason: failure }))
+    await recordExecution('acme/lore', candidate, role, result({ reason: failure }), 'keep')
     expectClean()
   })
 
@@ -119,14 +120,14 @@ describe('no state-branch write carries a credential from an error message', () 
     const proxy = 'http://user:merge-proxy-pass@proxy-merge.corp:3128'
     vi.stubEnv('HTTPS_PROXY', proxy)
     const reason = (url: string) => `fatal: unable to access 'https://github.com/o/r.git/': CONNECT tunnel failed via ${url}`
-    await recordExecution('acme/lore', candidate, role, result({ reason: reason(proxy) }))
+    await recordExecution('acme/lore', candidate, role, result({ reason: reason(proxy) }), 'keep')
     expect(sentToStateBranch()).toContain(reason('[redacted]'))
     expect(sentToStateBranch()).not.toContain('merge-proxy-pass')
   })
 
   // @scenario task-execution: A run's transcript is redacted
   it('the transcript', async () => {
-    await recordExecution('acme/lore', candidate, role, result({ transcript: `The push failed: ${failure}` }))
+    await recordExecution('acme/lore', candidate, role, result({ transcript: `The push failed: ${failure}` }), 'keep')
     expectClean()
   })
 
@@ -140,6 +141,7 @@ describe('no state-branch write carries a credential from an error message', () 
         outcome: 'budget',
         limitEnvelope: { is_error: true, result: `You've hit your limit · resets 3pm. ${failure}` },
       }),
+      'keep',
     )
     expect([...files.keys()].some((p) => p.startsWith('refusals/'))).toBe(true)
     expectClean()
@@ -166,9 +168,9 @@ describe('no state-branch write carries a credential from an error message', () 
       skippedUniversal: 0, skippedLane: 0, skippedDeferred: 0, skippedStopped: 0, skippedUnreadable: 0,
       triaged: 0, untriaged: [], skipped: [], verdicts: [], toClaim: [], waiting: [], stopped: [],
       readAt: '2026-10-20T00:00:00.000Z', toCatchUp: [], triageCostUsd: 0, triageCostUnreported: 0,
-      failures: [failure],
+      failures: [failure], ownWords: [], readFrom: [], failedSearches: [], letGo: [], unread: [], mismatched: [],
     } as CycleReport
-    await recordDecisions('acme/lore', role, report)
+    await recordDecisions('acme/lore', role, report, stubGuard())
     expectClean()
   })
 

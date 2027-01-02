@@ -46,6 +46,8 @@ export interface Candidate {
   id: string
   tracker: string
   repo: string
+  /** `sourceKey` of the source whose query returned it. Absent where a person named it or handed it over. */
+  source?: string
   native: string
   url: string
   title: string
@@ -120,6 +122,8 @@ export interface HolderSetting {
   self: boolean
   by: string
   at: string
+  /** When this Igor last took itself out of the field, however often it has been put back since. */
+  releasedAt?: string
 }
 
 export interface Source {
@@ -309,6 +313,9 @@ export interface CodeHost {
 
   /** Puts a resolved merge on the artifact's existing branch, so its review survives. */
   resolve(request: ResolutionRequest): Promise<string>
+
+  /** Takes each line holding `text` out of a published artifact's body, leaving the rest as it now stands. */
+  dropLines(repo: string, artifact: Artifact, text: string): Promise<void>
 }
 
 export class AdapterError extends Error {}
