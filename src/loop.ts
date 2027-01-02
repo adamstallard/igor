@@ -13,6 +13,7 @@ import { failureLine, failureOf, type CycleFailure } from './failure.js'
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
+import { redact, storedForm } from './redact.js'
 import { appendRecord } from './state.js'
 import {
   CARRIED_SHARE, discover, EMPTY_STATE, freshCandidates, loadDiscoveryState, MAX_CARRIED, settle,
@@ -20,7 +21,7 @@ import {
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
-import { fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
+import { deferralKey, fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
 import { CallNotMadeError, systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
 
 /**
@@ -42,7 +43,8 @@ import { CallNotMadeError, systemPrompt, triageBatch, TRIAGE_MODEL } from './tri
  * detail the transcript keeps.
  */
 export function declineReason(transcript: string, limit = 400): string {
-  const cleaned = transcript
+  // Redacted before anything is cut from it: `redactedStart` says why.
+  const cleaned = redact(transcript)
     .split('\n')
     .filter((l) => !/^\s*(#|\*\*Why:\*\*\s*$)/.test(l))
     .join('\n')
@@ -1088,7 +1090,7 @@ export async function planCycle(
   // because it reads first and an item it could not read never reaches the other. What that
   // costs is a cycle of latency on a read that would have failed only the second time.
   const comments = oneFetchPerItem(deps.tracker, (c) => {
-    const entry = quiet.items[c.id]
+    const entry = quiet.items[deferralKey(c)]
     // A record whose fingerprint no longer matches is void, and a void record is not a window.
     return entry !== undefined && entry.fingerprint === fingerprint(c) ? earliest(entry.at, window) : window
   })
@@ -1428,7 +1430,7 @@ export async function dropDeferred(
   const kept: Candidate[] = []
   for (const candidate of survivors) {
     if (kept.length >= wanted) break
-    const entry = deferrals.items[candidate.id]
+    const entry = deferrals.items[deferralKey(candidate)]
     if (entry === undefined || entry.fingerprint !== fingerprint(candidate)) {
       kept.push(candidate)
       continue
@@ -1470,6 +1472,16 @@ function instant(iso: string): number {
 }
 
 /**
+ * Whether `comment` is this Igor's own and carries `marker`, one of the hidden lines in
+ * `claiming.ts`. The whole comment went through credential redaction when it was posted, so a
+ * secret value inside the marker is `[redacted]` there. `storedForm` redacts `marker` the same way
+ * before the two are compared. Look for a marker with `saidWith`, never with a bare `includes`.
+ */
+function saidWith(comment: Comment, identity: string, marker: string): boolean {
+  return comment.author === identity && comment.body.includes(storedForm(marker))
+}
+
+/**
  * The most recent stop, because the cooldown runs from the last one anybody issued: the last in
  * `spoken`, which is in creation order, so two stops in the same second, or one with no readable
  * time, are ordered as they were said.
@@ -1481,7 +1493,7 @@ function instant(iso: string): number {
 function latestStop(spoken: readonly Comment[], identity: string): Comment | undefined {
   let latest: Comment | undefined
   for (const comment of spoken) {
-    const receipt = comment.author === identity && comment.body.includes(STOPPED_MARKER)
+    const receipt = saidWith(comment, identity, STOPPED_MARKER)
     if (!receipt && !isStop(comment.body, identity, comment.accounts)) continue
     latest = comment
   }
@@ -1657,7 +1669,7 @@ export async function findDirected(
       const stop = latestStop(spoken, identity)
       const receipted =
         stop !== undefined &&
-        spoken.some((c) => c.author === identity && c.body.includes(RECEIPT_MARKER) && instant(c.at) >= instant(stop.at))
+        spoken.some((c) => saidWith(c, identity, RECEIPT_MARKER) && instant(c.at) >= instant(stop.at))
       if (stop !== undefined && !receipted) {
         stopped.push({
           candidate,
@@ -1668,8 +1680,7 @@ export async function findDirected(
       }
       const others = candidate.holders.filter((h) => h !== holding.holder)
       if (others.length > 0) {
-        const marker = waitingMarker(others)
-        if (!spoken.some((c) => c.author === identity && c.body.includes(marker))) {
+        if (!spoken.some((c) => saidWith(c, identity, waitingMarker(others)))) {
           waiting.push({
             candidate, reason: `held by ${others.join(', ')}`, holders: others, notice: waitingNotice(role, others),
           })
@@ -1678,7 +1689,7 @@ export async function findDirected(
       }
       // Only a claim answers a hand-over. A waiting notice does not, nor does the claim made to bring
       // this Igor's own pull request up to date, which carries `CATCH_UP_MARKER` instead.
-      const answered = spoken.some((c) => c.author === identity && c.body.includes(CLAIM_MARKER))
+      const answered = spoken.some((c) => saidWith(c, identity, CLAIM_MARKER))
       // A stop answered with a receipt still cancels the hand-over, even once a go-ahead or the
       // cooldown's end has lifted the stop. Only a new hand-over, the label removed and added again,
       // restores it.
@@ -1688,7 +1699,7 @@ export async function findDirected(
       // and says so once. The marker in a posted notice shows that it has been said.
       const work = candidate.inFlight
       if (work !== undefined) {
-        if (!spoken.some((c) => c.author === identity && c.body.includes(waitingMarker([work.ref])))) {
+        if (!spoken.some((c) => saidWith(c, identity, waitingMarker([work.ref])))) {
           waiting.push({
             candidate, reason: `work already in flight: ${work.ref}`, notice: inFlightNotice(role, work.ref, work.url),
           })
