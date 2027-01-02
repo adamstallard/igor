@@ -7,6 +7,7 @@
  * though only GitHub ships now.
  */
 
+import type { OwnPull, PullCommit, PullReading } from './phases.js'
 import type { Accounts } from './signals.js'
 
 /**
@@ -309,6 +310,56 @@ export interface CodeHost {
 
   /** Puts a resolved merge on the artifact's existing branch, so its review survives. */
   resolve(request: ResolutionRequest): Promise<string>
+}
+
+/** An open pull request other than a run's own, as it is given to the model that checks the run's specification for conflicts. */
+export interface OtherPull {
+  number: number
+  title: string
+  body: string
+  /** Its diff, cut to the files under `openspec/`. */
+  diff: string
+}
+
+/** What a pull request shows at one moment, read just before it is written to. */
+export type PullNow = Pick<PullReading, 'state' | 'head' | 'title' | 'body'>
+
+/**
+ * A code host's pull requests, as two-phase runs read and write them.
+ *
+ * "This Igor's own" means opened by its App, on a branch named as the Igor names its branches for
+ * the item. A call that cannot be answered in full throws, so that no caller acts on half a reading.
+ */
+export interface PullRequestHost {
+  /** This Igor's open pull requests in `repo`, each with the item that its branch names. */
+  openOwn(repo: string): Promise<{ item: Candidate; pull: OwnPull }[]>
+  /** This Igor's pull requests for an item, open, merged or closed, newest first. */
+  ownFor(item: Candidate): Promise<OwnPull[]>
+  read(pull: OwnPull): Promise<PullReading>
+  now(pull: OwnPull): Promise<PullNow>
+  /**
+   * Whether `login` may push to `repo`. An account that doesn't exist may not. Where the host does
+   * not answer, this throws.
+   */
+  canPush(repo: string, login: string): Promise<boolean>
+  /**
+   * The shas of those `merges` that are clean: the second parent is on the base branch, and git's
+   * own merge of the two parents gives the merge's tree.
+   */
+  cleanMerges(pull: PullReading, merges: readonly PullCommit[]): Promise<ReadonlySet<string>>
+  /** `wanted`, or the first of `wanted-2`, `wanted-3` and so on that the repository has no branch for. */
+  freeBranch(repo: string, wanted: string): Promise<string>
+  /** Opens a pull request for a branch that is already pushed. */
+  open(request: { repo: string; branch: string; title: string; body: string; draft: boolean }): Promise<OwnPull>
+  edit(pull: OwnPull, change: { title?: string; body?: string }): Promise<void>
+  comment(pull: OwnPull, body: string): Promise<void>
+  /** Asks one person for a review, and throws where the host refuses. */
+  requestReview(pull: OwnPull, login: string): Promise<void>
+  /**
+   * The open pull requests other than `own` whose branch is in `repo` itself, and how many open
+   * ones were left out because their branch is in a fork.
+   */
+  othersOpen(repo: string, own?: number): Promise<{ pulls: OtherPull[]; leftOut: number }>
 }
 
 export class AdapterError extends Error {}
