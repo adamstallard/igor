@@ -585,11 +585,11 @@ worded on the base, and open its own pull request.
 
 ### Requirement: How long a hand-over after a merge lasts
 
-A hand-over after a merge, made through the holder field, SHALL let the Igor start runs until one of
-them opens its pull request or hands the item back *deferred* (`work-triage`). After that, the hand-over
-starts nothing more. The Igor does not detect that a run died: a hand-over that still stands is enough
-to start the next one. A hand-over by `igor run --claim` SHALL start one run only, even where that run
-dies.
+A hand-over after a merge, made through the holder field, SHALL let the Igor start runs only until one
+of them opens its pull request or hands the item back *deferred* (`work-triage`), or until a stop or a
+person's removal of the label cancels it (`work-claiming`'s *A stop cancels a hand-over*). The Igor does
+not detect that a run died: a hand-over that still stands is enough to start the next run. A hand-over
+by `igor run --claim` SHALL start one run only, even where that run dies.
 
 #### Scenario: A build that dies is started again
 

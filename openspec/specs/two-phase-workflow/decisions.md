@@ -49,8 +49,9 @@
   Evidence: on 2027-01-01, with the line `!.stands = FALSE` in the model's `Merge` changed to `!.stands = @`, so that an earlier hand-over outlives a merge, TLC broke `OneBuildPerOrder`; unchanged, the model passes, [TwoPhase.tla](model/TwoPhase.tla)
 - **Rationale: How long a hand-over after a merge lasts.**
   Nothing needs to detect that a process died. A run uses up a hand-over made through the holder field
-  only by opening its pull request or handing the item back deferred, not by starting or by posting its
-  claim message. A process starts nothing on an item it is already working, so when its cycle finds the
-  hand-over still standing, no run of its own is using it. This says nothing of another process of the
-  same role, which could start a second run on the same hand-over.
+  by opening its pull request or handing the item back deferred, and not by starting or by posting its
+  claim message. A person can also end the hand-over, by a stop or by removing the label. A process
+  starts nothing on an item while a run of its own is working it, so a run that it starts on a standing
+  hand-over never doubles one of its own. Nothing here stops another process of the same role from
+  starting a second run on that hand-over, so the deployment guide warns against running two.
   Evidence: the loop in `serve` waits for each run to end before it takes another item or starts another cycle, [src/serve.ts](../../../src/serve.ts)

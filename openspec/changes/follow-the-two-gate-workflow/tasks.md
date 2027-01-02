@@ -37,9 +37,10 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       nothing, and discovery skips the item too. After a later hand-over, compare the changed paths of
       the item's merged pull requests with the base: a change directory still open there makes the run a
       phase two. The Igor's claim message uses up other hand-overs, but not this later one where it was
-      made by label, which only the Igor's next pull request, or its handing the item back deferred,
-      uses up. For an open two-phase pull request, `inFlightNotice` in `src/claiming.ts` posts this
-      text, whose wording may change:
+      made by label. This later hand-over lasts until the Igor opens its next pull request or hands the
+      item back deferred, or until a stop or a person's removal of the label cancels it
+      (`work-claiming`'s *A stop cancels a hand-over*). For an open two-phase pull request,
+      `inFlightNotice` in `src/claiming.ts` posts this text, whose wording may change:
 
       ```text
       **<Igor>** works on this issue in <ref>, and takes no other work on the issue until <ref> is merged or closed. After a merge, remove <Igor>'s label from the issue and add it again to give <Igor> more work on it.
