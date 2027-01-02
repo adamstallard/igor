@@ -40,13 +40,14 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       made by label. This later hand-over lasts until the Igor opens its next pull request or hands the
       item back deferred, or until a stop or a person's removal of the label cancels it
       (`work-claiming`'s *A stop cancels a hand-over*). Where a hand-over starts no run because a
-      two-phase pull request is open, `inFlightNotice` in `src/claiming.ts` posts exactly this text on
-      the item, with `<Igor>` filled in, and `<ref>` as the link to that pull request. In the text, "the
-      label" is the Igor's own, and "it" is the pull request. A hand-over that starts the run of a
-      review held back by the lane or an assignee gets no such comment:
+      two-phase pull request is open, `inFlightNotice` in `src/claiming.ts` posts exactly the text below on
+      the item, with `<Igor>` filled in, and `<ref>` as the link to that pull request. A hand-over can
+      also start a run on that pull request, where the lane or an assignee had kept the Igor from acting
+      on a review (*A review that the lane or an assignee holds back is answered*). It gets no waiting
+      comment then. The text:
 
       ```text
-      **<Igor>** is already working on this issue in <ref>. Adding the label while <ref> is open starts nothing, even after <ref> is merged. If it's a specification, approve it there and **<Igor>** builds it.
+      **<Igor>** is already working on this issue in <ref>. Adding its label while <ref> is open starts nothing, and that label still won't count after <ref> is merged. If <ref> is a specification, someone with write access can approve it in a review, and **<Igor>** builds it.
       ```
 
       #141 has that comment say two things: that the Igor takes the item up after a merge, and that it

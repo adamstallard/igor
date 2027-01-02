@@ -635,17 +635,18 @@ by `igor run --claim` SHALL start one run only, even where that run dies.
 
 ### Requirement: The waiting comment points to the open pull request
 
-Where a hand-over starts no run because the Igor's two-phase pull request for the item is open, the
-comment that `work-claiming`'s *An item handed to an Igor waits for work already in flight* requires
-SHALL say that work goes on in that pull request, that the hand-over starts nothing, even after the
-merge, and that approving the pull request, if it is a specification, has the Igor build it. As an
-exception, the comment SHALL NOT say that the Igor takes the item up once the pull request closes.
+Where a hand-over starts no run because the Igor's two-phase pull request is open, the comment of
+`work-claiming`'s *An item handed to an Igor waits for work already in flight* SHALL say that work goes
+on there, that a hand-over made while it is open doesn't count, even after the merge, and that the Igor
+builds a specification once someone with write access approves it in a review. It SHALL NOT say that the
+Igor takes the item up after a merge or a close, whatever another requirement says.
 
 #### Scenario: A label added while the specification's pull request is open
 
 - **WHEN** a person adds `igor:frontend` to an issue whose specification by the `frontend` Igor is open
-- **THEN** the Igor's one comment names the pull request, and says that adding the label now starts nothing,
-  even after the merge, and that approving the specification there has the Igor build it
+- **THEN** the Igor's one comment names the pull request, and says that the label added now starts nothing
+  and won't count after the merge either, and that the Igor builds the specification once someone with
+  write access approves it in a review
 - **AND** the comment does not say that the Igor takes the issue up once the pull request closes
 
 ### Requirement: A run pushes once, onto the head it started from
