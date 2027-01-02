@@ -2,11 +2,11 @@
 
 ### Requirement: A pull request says which commands the sandbox refused
 
-A worker's sandbox lets it run only the shell commands that its role's `commands` allows. Where the
-sandbox refused the worker any command, the body of a pull request that the worker's run opens SHALL
-give, in one line, the number of different commands refused and list at most 10 of them, because the
-worker's summary may omit them. The line SHALL stand between the line linking the worker's item and
-the summary. If nothing was refused, there SHALL be no such line.
+Where the sandbox refused a worker one or more shell commands, the body of a pull request that
+execution opens for the worker's run SHALL give, in one line, the number of different commands
+refused and list at most 10 of them, because the worker's summary may omit them. The line SHALL
+stand between the line linking the item that the worker was given, such as an issue, and the
+summary. If nothing was refused, there SHALL be no such line.
 
 #### Scenario: A refused command is named above the summary
 
