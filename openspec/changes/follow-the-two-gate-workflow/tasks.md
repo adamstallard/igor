@@ -124,7 +124,10 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       comments on those pull requests, and the issues that the change cites, are not saved for it on
       purpose, so that it reports no failed fetch
 - [ ] 5.3 The fix round, and the second read. Each step gets an outbox of its own, empty at its start
-- [ ] 5.4 The archive, the script's check of the result, and the read it may make due
+- [ ] 5.4 The archive, then `spec_check.py` on the tree that results, and a read of each decision record that
+      it then names as due one. Only after that decide whether a phase two that changed nothing outside
+      the specification path has anything to publish, because an archive can be all that it publishes.
+      Where the archive failed and the item is handed off, the handoff gives the failure too
 - [ ] 5.5 Put each model step to the budget gate and record it as an invocation of its own, with one ceiling
       over them all
 - [ ] 5.6 Every run that cannot finish writes a run row. Mark the row `failed: true`, the mark by which

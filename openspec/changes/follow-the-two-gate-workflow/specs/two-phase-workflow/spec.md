@@ -440,8 +440,9 @@ SHALL publish the result as commits on that branch.
 ### Requirement: A run with nothing to publish is handed off
 
 Where a revision's worker changed nothing that the run may publish, or phase two's worker changed
-nothing outside the specification path, the run SHALL push nothing and hand the item off. The handoff
-SHALL link the Igor's newest pull request for the item and give the worker's reason.
+nothing outside the specification path, the run SHALL push nothing and hand the item off. The one
+exception is the phase two of *Ticks or an archive are enough to publish a build after a merge*. The
+handoff SHALL link the Igor's newest pull request for the item and give the worker's reason.
 
 #### Scenario: A revision that changes nothing is handed off
 
@@ -451,8 +452,36 @@ SHALL link the Igor's newest pull request for the item and give the worker's rea
 
 #### Scenario: A phase two that implements nothing publishes nothing
 
-- **WHEN** phase two's worker changes nothing outside the specification path
+- **WHEN** an approval starts a phase two, and its worker ticks a task but changes nothing outside the
+  specification path
 - **THEN** nothing is pushed, the item is handed off, and the pull request is still at phase one
+
+### Requirement: Ticks or an archive are enough to publish a build after a merge
+
+Where a person's hand-over after a merge started a phase two, and its worker changed nothing outside the
+specification path, the run SHALL still open its pull request if the worker ticked a task of the item's
+changes or the loop archived one of those changes. The body of a pull request opened for these alone
+SHALL say that it changes no code, and name the ticked tasks and the archived changes, in place of
+describing an implementation.
+
+#### Scenario: The last task needs no code
+
+- **WHEN** an implementation merged with one task unticked, a person hands the item over again, and phase
+  two's worker only ticks that task and says that every requirement is met
+- **THEN** the run opens a pull request that ticks the task and archives the change, and its body says
+  that it changes no code
+
+#### Scenario: Only the archive is left
+
+- **WHEN** the merged change has every task ticked, and phase two's worker changes nothing and says that
+  every requirement is met
+- **THEN** the loop archives the change, and the run opens a pull request that holds only the archive
+
+#### Scenario: A build that neither ticks nor archives is handed off
+
+- **WHEN** a hand-over after a merge starts a phase two, its worker only rewords a requirement, and
+  `openspec archive` refuses the change
+- **THEN** nothing is pushed, and the item is handed off
 
 ### Requirement: Work on an open two-phase pull request needs no triage
 
