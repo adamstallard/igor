@@ -43,6 +43,10 @@
 - **Rationale: An edit to a spec in force is reported as unread.**
   The script names an open change or a decision record as due a read, and never a spec in force.
   Evidence: `SKILL.md` names two things that can be due a read: a change, and "a decision record the branch edits, for a capability no open change touches", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#2-the-consistency-read-by-a-fresh-subagent)
+- **Rationale: The item stays open while its specification has work left.**
+  A merge that closed the issue would strand the work left, because the Igor passes over a closed item, even
+  when a person adds its label again.
+  Evidence: `findDirected` skips a candidate whose state is closed, [src/loop.ts](../../../src/loop.ts)
 - **Rationale: After a merge only a new hand-over starts work.**
   A hand-over from before the merge would otherwise start a build, though nobody had asked for one
   since the merge.

@@ -85,6 +85,8 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       Closes #<n>
       ```
 
+      Where a change is still open, the text of 4.11 stands in place of `Closes #<n>`.
+
       Both blocks sit between hidden marker comments, by which the next cycle finds them
 - [ ] 4.7 The reply of *An approval that cannot start the build is answered*. It ends with a hidden marker,
       which later cycles look for, holding the review's id and the kind of reply. There are two
@@ -105,6 +107,16 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
 - [ ] 4.10 Compose every rewritten body with `prBody` in `src/execute.ts`, the function that composes the body of
       a new pull request, so that a line another capability adds there, such as #190's on refused commands,
       describes the run that rewrote the body
+- [ ] 4.11 The text that *The item stays open while its specification has work left* puts in a body. In a body
+      that a run writes, `<why>` is what *A change left open says why* gives. In a block that a cycle's
+      correction writes, it is only that the change is not archived. The wording may change:
+
+      ```text
+      **Merging this leaves #<n> open**, because `<change>` has work left: <why>. To have <Igor> go on after the merge, add <Igor>'s label to the issue, removing it first if it is there.
+
+      Answers #<n>
+      ```
+
 
 ## 5. The worker's steps
 

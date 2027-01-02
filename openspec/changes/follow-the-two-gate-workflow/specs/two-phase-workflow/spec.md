@@ -142,10 +142,12 @@ after the merge. The block SHALL name the item by the adapter's non-closing refe
 - **THEN** the title is `SPEC: Export invoices`, and the body opens with that block and holds `Answers
   #31`
 
-### Requirement: A phase-one pull request closes no issue
+### Requirement: A pull request that leaves its item open closes no issue
 
-From every title, body and commit message that the loop writes for a phase-one pull request, it SHALL
-take out each closing keyword the code host honours, for any issue, and keep the issue's number.
+The loop SHALL take each closing keyword that the code host honours, for any issue, out of every title,
+body and commit message that it writes for a phase-one pull request, or for one that *The item stays
+open while its specification has work left* keeps from closing its item. It SHALL keep the issue's
+number.
 
 #### Scenario: A closing keyword in the worker's words is taken out
 
@@ -593,9 +595,10 @@ GitHub, adds the Igor's label), or names it to `igor run --claim`, after the Igo
 for it merged or closed. No mention, earlier hand-over, or rule of another capability on an open item
 SHALL start work on it.
 
-#### Scenario: A specification merged before it was built is left alone
+#### Scenario: An issue still open after a merge is left alone
 
-- **WHEN** a phase-one pull request merges, approved or not, and its issue stays open
+- **WHEN** a phase-one pull request merges, approved or not, or a later one merges with its change
+  unfinished, and somebody then comments on the issue
 - **THEN** the Igor starts nothing on the issue, in that cycle or a later one
 
 #### Scenario: A label from before the merge starts nothing
@@ -621,12 +624,12 @@ worded on the base, and open its own pull request.
 - **WHEN** a specification for issue #31 merged unbuilt, a person then corrected it on the base, and a
   person adds the Igor's label after that
 - **THEN** a phase two implements the corrected specification on a new branch, and opens a pull request
-  with no `SPEC: ` in its title and `Closes #31` in its body
+  with no `SPEC: ` in its title
 
 #### Scenario: An unfinished change goes on
 
-- **WHEN** an implementation merged with its change open and one task unticked, and a person hands the
-  item over again
+- **WHEN** an implementation merged with its change open and one task unticked, which left the issue open,
+  and a person hands the item over again
 - **THEN** a phase two implements that task
 
 #### Scenario: A change taken off the base is not built
@@ -1000,13 +1003,14 @@ reply to the change requests it answers, request review, and release its claim.
 ### Requirement: The title and body say what the pull request holds
 
 Phase two, and each revision past phase one, SHALL write a title without `SPEC: ` and a body that
-describes both the implementation and the specification and carries the adapter's linkage, the reference
-that closes the item. A revision at phase one SHALL keep to *A phase-one pull request says it is a
-specification*.
+describes both the implementation and the specification and carries the reference that *The item stays
+open while its specification has work left* gives. A revision at phase one SHALL keep to *A phase-one
+pull request says it is a specification*.
 
 #### Scenario: Phase two's pull request describes the code and closes the issue
 
-- **WHEN** phase two publishes for issue #31
+- **WHEN** phase two publishes for issue #31, with the change archived
+
 - **THEN** the title has no `SPEC: `, and the body describes the code, no longer says the pull request
   is a specification only, and holds `Closes #31`
 
@@ -1016,10 +1020,32 @@ specification*.
 - **THEN** the title still starts with `SPEC: `, and the body opens with the block of *A phase-one pull
   request says it is a specification*
 
+### Requirement: The item stays open while its specification has work left
+
+A pull request past phase one SHALL carry the adapter's linkage, the reference that closes the item,
+only where its merge would leave none of the item's changes open. Otherwise it SHALL carry the
+non-closing reference, an exception to `task-execution`'s *The artifact is linked back to its item*. Its
+body SHALL then say that the item stays open after the merge and why, and that after the merge the Igor
+goes on once a person removes its label and adds it again.
+
+#### Scenario: An unfinished build leaves the issue open
+
+- **WHEN** phase two publishes for issue #31 with one task unticked, and its worker's final message says
+  `Fixes #31`
+- **THEN** the body holds `Answers #31` and neither `Closes #31` nor `Fixes #31`, names the change as
+  unfinished, and says how to have the Igor go on after the merge
+
+#### Scenario: A revision that finishes the change closes the issue
+
+- **WHEN** phase two published for issue #31 with one task unticked, a revision of its pull request then
+  ticks that task, and the loop archives the change
+- **THEN** the body holds `Closes #31`, and no longer says that the issue stays open
+
 ### Requirement: A catch-up keeps the description it finds
 
 A catch-up SHALL keep the title and the description it finds, and bring up to date the lines that this
-capability puts in a body, such as what a read still found, or why a change is open.
+capability puts in a body, such as what a read still found, why a change is open, and the reference to
+the item.
 
 #### Scenario: A catch-up keeps the description
 
@@ -1047,12 +1073,13 @@ It SHALL leave out a person without write access.
 Where a two-phase pull request is past phase one, and its title still starts with `SPEC: ` or its body
 still holds the loop's opening block of phase one, the next cycle SHALL drop `SPEC: ` and replace the
 block, whichever is left. The new block SHALL say, in fixed words, that the pull request holds an
-implementation whose run ended before it could describe it, and carry the adapter's linkage. The rest of
-the body stays.
+implementation whose run ended before it could describe it, and carry what *The item stays open while
+its specification has work left* puts in a body. The rest of the body stays.
 
 #### Scenario: A phase two killed after its push ends with a right title and body
 
-- **WHEN** phase two pushes for issue #31, and its process dies before it edits the title
+- **WHEN** phase two archives the change, pushes for issue #31, and its process dies before it edits the
+  title
 - **THEN** the next cycle drops `SPEC: `, and the body opens with the fixed words and holds `Closes #31`
 
 ### Requirement: Each cycle makes a missing review request
