@@ -1,8 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { LoopTree, shown, SYMLINK } from '../src/loop-tree.js'
+import { LoopTree, type Change } from '../src/loop-tree.js'
+import { fateOf } from '../src/path-fate.js'
+import { changesBetween, openSeen, SYMLINK, type Reading } from '../src/path-state.js'
 import { commit, commitEntry, git, openTree, upstream, workerTree, write } from './support/two-phase.js'
 import { tempDir } from './tmp.js'
 
@@ -12,6 +16,19 @@ const open: LoopTree[] = []
 afterEach(async () => {
   for (const tree of open.splice(0)) await tree.release()
 })
+
+/** What a run past phase one publishes of the changes between two readings, and the paths it leaves out. */
+function between(before: Reading, after: Reading): { changes: Change[]; unreadable: string[] } {
+  const out = { changes: [] as Change[], unreadable: [] as string[] }
+  for (const { name: path, before: was, after: now } of changesBetween(before, after)) {
+    const fate = fateOf(was?.kind ?? 'absent', now?.kind ?? 'absent', path, 'two')
+    if (fate === 'deleted') out.changes.push({ path })
+    else if (fate === 'left-out') out.unreadable.push(path)
+    else if (now?.kind === 'link') out.changes.push({ path, mode: SYMLINK, blob: now.blob! })
+    else if (now?.kind === 'file') out.changes.push({ path, mode: now.executable ? '100755' : '100644', blob: now.blob! })
+  }
+  return out
+}
 
 /** A worker's directory and the loop's own tree, both at `main`. */
 async function both(files: Record<string, string>) {
@@ -23,8 +40,9 @@ async function both(files: Record<string, string>) {
   const over = await tree.treeOf(start)
   const before = await tree.snapshot(dir, over)
   return {
-    origin, start, dir, tree, over,
-    changed: async () => tree.changed(before, await tree.snapshot(dir, over)),
+    origin, start, dir, tree, over, before,
+    after: () => tree.snapshot(dir, over, before),
+    changed: async () => between(before, await tree.snapshot(dir, over, before)),
   }
 }
 
@@ -80,7 +98,7 @@ describe('what a worker changed, read without its git configuration', () => {
     const { changes, unreadable } = await changed()
     chmodSync(join(dir, 'src/dir'), 0o755)
     expect(changes).toEqual([])
-    expect(unreadable.map(shown).sort()).toEqual(['lib', 'src/dir', 'src/locked'])
+    expect(unreadable).toEqual(['lib', 'src/dir', 'src/locked'])
   })
 
   it('keeps a tracked file of an ignored directory that it cannot open', async () => {
@@ -88,7 +106,7 @@ describe('what a worker changed, read without its git configuration', () => {
     chmodSync(join(dir, 'dist'), 0o000)
     const { changes, unreadable } = await changed()
     chmodSync(join(dir, 'dist'), 0o755)
-    expect([changes, unreadable.map(shown)]).toEqual([[], ['dist']])
+    expect([changes, unreadable]).toEqual([[], ['dist']])
   })
 
   it('keeps the line endings of the lines that were not edited', async () => {
@@ -102,12 +120,13 @@ describe('what a worker changed, read without its git configuration', () => {
     const before = await tree.snapshot(dir, over)
     writeFileSync(join(dir, 'c.txt'), 'one\r\nTWO\r\n')
     chmodSync(join(dir, 'run.txt'), 0o755)
-    const { changes } = await tree.changed(before, await tree.snapshot(dir, over))
+    const { changes } = between(before, await tree.snapshot(dir, over, before))
     const laid = await tree.lay(over, changes)
     expect([await tree.text(laid, 'c.txt'), await tree.text(laid, 'run.txt')]).toEqual(['one\r\nTWO\r\n', 'one\r\n'])
   })
 
-  it('sees a submodule removed, and names one whose files were fetched', async () => {
+  /** A repository with an empty submodule at `sub`, whose commit is the repository's own first one. */
+  async function withSubmodule() {
     const origin = upstream({ a: 'a\n' })
     const at = git(origin, 'rev-parse', 'HEAD')
     const start = commitEntry(origin, at, '160000', at, Buffer.from('sub'))
@@ -116,28 +135,48 @@ describe('what a worker changed, read without its git configuration', () => {
     const tree = await openTree(origin, start)
     open.push(tree)
     const over = await tree.treeOf(start)
+    const fetch = (): void => {
+      // What `git submodule update --init` leaves: a file that says where the submodule's own `.git` is.
+      mkdirSync(join(dir, '.git/modules'), { recursive: true })
+      git(dir, 'clone', '-q', '--separate-git-dir', join(dir, '.git/modules/sub'), origin, 'sub')
+      git(join(dir, 'sub'), 'checkout', '-q', '--detach', at)
+      writeFileSync(join(dir, 'sub/.git'), 'gitdir: ../.git/modules/sub\n')
+    }
+    return { dir, tree, over, fetch }
+  }
+
+  it('sees a submodule removed', async () => {
+    const { dir, tree, over } = await withSubmodule()
     const before = await tree.snapshot(dir, over)
-    const changed = async () => tree.changed(before, await tree.snapshot(dir, over))
-
-    // What `git submodule update --init` leaves: a file that says where the submodule's own `.git` is.
-    mkdirSync(join(dir, '.git/modules'), { recursive: true })
-    git(dir, 'clone', '-q', '--separate-git-dir', join(dir, '.git/modules/sub'), origin, 'sub')
-    git(join(dir, 'sub'), 'checkout', '-q', '--detach', at)
-    writeFileSync(join(dir, 'sub/.git'), 'gitdir: ../.git/modules/sub\n')
-    // Nothing but the submodule's own git could say what the worker did in it.
-    expect(await changed()).toEqual({ changes: [], unreadable: [{ path: 'sub' }] })
-
     write(dir, { sub: null })
-    const { changes, unreadable } = await changed()
+    const { changes, unreadable } = between(before, await tree.snapshot(dir, over, before))
     expect([changes, unreadable]).toEqual([[{ path: 'sub' }], []])
     expect([...(await tree.files(await tree.lay(over, changes))).keys()]).toEqual(['a'])
+  })
+
+  // Only the submodule's own git could say what changed in it, and the worker may have written its configuration.
+  it('names a submodule once, whatever the worker did in it', async () => {
+    const { dir, tree, over, fetch } = await withSubmodule()
+    const empty = await tree.snapshot(dir, over)
+    write(dir, { 'sub/stray': 'x\n' })
+    expect(between(empty, await tree.snapshot(dir, over, empty))).toEqual({ changes: [], unreadable: ['sub'] })
+    write(dir, { 'sub/stray': null })
+    expect(between(empty, await tree.snapshot(dir, over, empty))).toEqual({ changes: [], unreadable: [] })
+    fetch()
+    const fetched = await tree.snapshot(dir, over, empty)
+    expect(between(empty, fetched)).toEqual({ changes: [], unreadable: ['sub'] })
+    write(dir, { 'sub/a': 'edited\n', 'sub/in/f': 'x\n' })
+    const edited = await tree.snapshot(dir, over, fetched)
+    expect(between(fetched, edited)).toEqual({ changes: [], unreadable: ['sub'] })
+    write(dir, { 'sub/in/f': 'y\n' })
+    expect(between(edited, await tree.snapshot(dir, over, edited))).toEqual({ changes: [], unreadable: ['sub'] })
   })
 
   it('names a file that git refuses to convert, and takes the rest', async () => {
     const { dir, changed } = await both({ '.gitattributes': '*.rc working-tree-encoding=UTF-16\n', a: 'a\n' })
     write(dir, { 'a.rc': 'plain\n', a: 'b\n' })
     const { changes, unreadable } = await changed()
-    expect([changes.map((c) => c.path), unreadable]).toEqual([['a'], [{ path: 'a.rc' }]])
+    expect([changes.map((c) => c.path), unreadable]).toEqual([['a'], ['a.rc']])
   })
 
   it('runs no program that the worker configured in any repository it left', async () => {
@@ -158,7 +197,8 @@ describe('what a worker changed, read without its git configuration', () => {
       }
     }
     write(dir, { a: 'changed\n' })
-    expect((await changed()).changes.map((c) => c.path)).toEqual(['.gitattributes', 'a', 'evil.sh'])
+    // `a` and `evil.sh` have a filter now, which is not run.
+    expect(await changed()).toEqual({ changes: [], unreadable: ['.gitattributes', 'a', 'evil.sh', 'nested'] })
     expect(existsSync(ran)).toBe(false)
   })
 })
@@ -174,22 +214,139 @@ describe('what a worker left, where a test is the only thing that would notice',
   it('names a pipe without opening it', async () => {
     const { dir, changed } = await both({ a: 'a\n' })
     execFileSync('mkfifo', [join(dir, 'pipe')])
-    expect((await changed()).unreadable).toEqual([{ path: 'pipe' }])
+    expect((await changed()).unreadable).toEqual(['pipe'])
   })
 
-  // Written through git itself, because a Mac cannot hold a file with such a name.
-  it('takes no change whose name is not text, or that is a commit of another repository', async () => {
-    const { origin, start, over } = await both({ a: 'a\n' })
-    const blob = git(origin, 'rev-parse', `${start}:a`)
-    const name = Buffer.from('caf\xe9', 'latin1')
-    const end = commitEntry(origin, commitEntry(origin, start, '100644', blob, name), '160000', start, Buffer.from('sub'))
-    git(origin, 'branch', 'end', end)
-    const tree = await openTree(origin, end)
+  // A file of rules is the one kind of file that is read even where nobody changed it.
+  it('waits for no pipe that stands in for a file of rules', async () => {
+    const { dir, changed } = await both({ '.gitignore': '*.log\n', a: 'a\n' })
+    write(dir, { '.gitignore': null, 'new.log': 'x\n' })
+    execFileSync('mkfifo', [join(dir, '.gitignore')])
+    const { changes, unreadable } = await changed()
+    expect([changes.map((c) => c.path), unreadable]).toEqual([['new.log'], ['.gitignore']])
+  })
+
+  it('publishes an ignored file under openspec/, and passes over any other', async () => {
+    const { dir, changed } = await both({ '.gitignore': '*.cfg\nbuild/\n', 'src/a': 'a\n' })
+    write(dir, {
+      'openspec/changes/x/model/B.tla': 'm\n', 'openspec/changes/x/model/B.cfg': 'c\n', 'openspec/changes/x/.gitignore': 'tasks.md\n',
+      'openspec/changes/x/tasks.md': 't\n', 'src/local.cfg': 'x\n', 'src/build/out': 'x\n', build: 'a file, and no directory\n',
+    })
+    const { changes, unreadable } = await changed()
+    expect(unreadable).toEqual([])
+    expect(changes.map((c) => c.path)).toEqual([
+      'build', 'openspec/changes/x/.gitignore', 'openspec/changes/x/model/B.cfg', 'openspec/changes/x/model/B.tla', 'openspec/changes/x/tasks.md',
+    ])
+  })
+
+  // Git reads a name that starts with a colon as a pattern, unless told otherwise.
+  it('takes a name for a name, whatever it starts with', async () => {
+    const { dir, changed } = await both({ '.gitignore': 'build\n:memory:\n' })
+    write(dir, { ':!x': 'x\n', ':(draft) a': 'x\n', ':build': 'x\n', ':memory:': 'x\n', build: 'x\n', './-z': 'x\n', ':dir/f': 'x\n' })
+    expect((await changed()).changes.map((c) => c.path)).toEqual(['-z', ':!x', ':(draft) a', ':build', ':dir/f'])
+  })
+
+  it('says nothing of what was there before the worker, unless it changed', async () => {
+    const origin = upstream({ a: 'a\n', '.gitignore': 'cache/\n' })
+    symlinkSync('a', join(origin, 'moved'))
+    symlinkSync('a', join(origin, 'same'))
+    const start = commit(origin, {})
+    const dir = workerTree(origin)
+    execFileSync('mkfifo', [join(dir, 'pipe')])
+    execFileSync('mkfifo', [join(dir, 'other')])
+    git(dir, 'init', '-q', 'nested')
+    write(dir, { 'cache/x': 'x\n' })
+    const tree = await openTree(origin, start)
     open.push(tree)
-    const at = (held: string) => ({ tree: held, unreadable: new Set<string>() })
-    const { changes, unreadable } = await tree.changed(at(over), at(await tree.treeOf(end)))
-    expect(changes).toEqual([])
-    expect(unreadable.map((p) => p.rawName ?? p.path)).toEqual([name, 'sub'])
+    const over = await tree.treeOf(start)
+    const before = await tree.snapshot(dir, over)
+    expect(changesBetween(before, await tree.snapshot(dir, over, before))).toEqual([])
+
+    write(dir, { moved: null, same: null, other: null })
+    symlinkSync('.gitignore', join(dir, 'moved'))
+    symlinkSync('a', join(dir, 'same'))
+    execFileSync('mkfifo', [join(dir, 'other')])
+    const { changes, unreadable } = between(before, await tree.snapshot(dir, over, before))
+    expect([changes.map((c) => c.path), unreadable]).toEqual([['moved'], ['other']])
+  })
+
+  // The loop copies a file to a directory of its own, whose path can be longer than the worker's.
+  it('names a file whose path is too long to copy, and goes on', async () => {
+    const { dir, changed } = await both({ a: 'a\n' })
+    const limit = process.platform === 'darwin' ? 1024 : 4096
+    let deep = realpathSync(dir)
+    while (deep.length < limit - 260) deep += `/${'d'.repeat(200)}`
+    deep += `/${'d'.repeat(limit - deep.length - 30)}`
+    mkdirSync(`${deep}/${'d'.repeat(limit - deep.length - 3)}`, { recursive: true })
+    writeFileSync(`${deep}/${'e'.repeat(limit - deep.length - 3)}`, 'x\n')
+    write(dir, { a: 'b\n' })
+    const { changes, unreadable } = await changed()
+    expect([changes.map((c) => c.path), unreadable.map((name) => name.slice(-9))]).toEqual([['a'], ['eeeeeeeee']])
+  })
+
+  it('names an ignored directory and lists nothing in it', async () => {
+    const { dir, after } = await both({ '.gitignore': 'node_modules/\n', 'pkg/a': 'a\n' })
+    write(dir, { 'node_modules/m/i.js': 'x\n', 'pkg/node_modules/n/i.js': 'x\n' })
+    const { paths } = await after()
+    expect([...paths].filter(([, state]) => state.kind === 'ignored').map(([name]) => name)).toEqual(['node_modules/', 'pkg/node_modules/'])
+    expect([...paths.keys()].filter((name) => name.includes('i.js'))).toEqual([])
+  })
+
+  it('sees a tracked file whose place an ignored directory took', async () => {
+    const { dir, changed } = await both({ '.gitignore': 'out/\n', out: 'x\n' })
+    write(dir, { out: null })
+    write(dir, { 'out/made': 'x\n' })
+    expect(await changed()).toEqual({ changes: [{ path: 'out' }], unreadable: [] })
+  })
+
+  it('sees an edit whose size and time the worker set back', async () => {
+    const { dir, changed } = await both({ a: 'one\n' })
+    const { atime, mtime } = statSync(join(dir, 'a'))
+    writeFileSync(join(dir, 'a'), 'two\n')
+    utimesSync(join(dir, 'a'), atime, mtime)
+    expect((await changed()).changes.map((c) => c.path)).toEqual(['a'])
+  })
+
+  it("sees an edit that the worker told its own git to hide", async () => {
+    const { dir, changed } = await both({ a: 'a\n', b: 'b\n' })
+    git(dir, 'update-index', '--skip-worktree', 'a')
+    git(dir, 'update-index', '--assume-unchanged', 'b')
+    write(dir, { a: '1\n', b: '2\n' })
+    expect((await changed()).changes.map((c) => c.path)).toEqual(['a', 'b'])
+  })
+
+  // A filter may be there to encrypt, and what has been pushed cannot be taken back.
+  it('never publishes the raw content of a file that has a filter', async () => {
+    const { dir, changed, tree, before, after } = await both({ '.gitattributes': '*.key filter=crypt\n', 'a.key': 'stored\n', 'b.key': 'stored\n', 'c.key': 'same\n' })
+    write(dir, { '.gitattributes': '*.pem filter=crypt\n', 'a.key': 'secret\n', 'new.key': 'secret\n', 'new.pem': 'secret\n', 'c.key': 'same\n' })
+    chmodSync(join(dir, 'b.key'), 0o755)
+    const { changes, unreadable } = await changed()
+    expect(unreadable).toEqual(['a.key', 'new.key', 'new.pem'])
+    expect(changes.map((c) => [c.path, c.mode])).toEqual([['.gitattributes', '100644'], ['b.key', '100755']])
+    expect(await tree.text(await tree.lay(await tree.treeOf('HEAD'), changes), 'b.key')).toBe('stored\n')
+    expect(changesBetween(before, await after()).find((c) => c.name === 'a.key')?.after).toMatchObject({ kind: 'unreadable', why: expect.stringContaining('filter') })
+  })
+
+  it('opens no file through a directory that became a link', async () => {
+    const dir = realpathSync(tempDir('igor-two-phase-'))
+    const outside = realpathSync(tempDir('igor-two-phase-'))
+    write(dir, { 'sub/f': 'x\n' })
+    write(outside, { f: 'secret\n' })
+    const file = await openSeen(dir, 'sub/f', lstatSync(join(dir, 'sub/f'), { bigint: true }))
+    expect(file).toBeDefined()
+    await file?.close()
+    write(dir, { sub: null })
+    symlinkSync(outside, join(dir, 'sub'))
+    const through = lstatSync(join(dir, 'sub/f'), { bigint: true })
+    expect(await openSeen(dir, 'sub/f', through).catch(() => undefined)).toBeUndefined()
+  })
+
+  it('leaves nothing behind in the directory or beside the clone', async () => {
+    const { dir, tree, changed } = await both({ a: 'a\n' })
+    write(dir, { a: 'b\n' })
+    await changed()
+    expect(readdirSync(dir).sort()).toEqual(['.git', 'a'])
+    expect(readdirSync(join(tree.path, '..')).sort()).toEqual(['home', 'repo'])
   })
 })
 
@@ -225,16 +382,19 @@ describe("the loop's own tree", () => {
 
     const dir = workerTree(origin, 'work')
     expect(() => git(dir, 'merge', '--no-commit', '--no-ff', base)).toThrow()
-    const same = await tree.snapshot(dir, merge.tree)
-    expect(await tree.difference(merge.tree, same.tree)).toEqual([])
+    // The run is given no earlier reading here, so each file counts as changed.
+    const nothing: Reading = { held: new Map(), paths: new Map(), began: 0n }
+    const { changes } = between(nothing, await tree.snapshot(dir, merge.tree, nothing))
+    expect(changes).toEqual([])
   })
 
   it('gives a read a copy in which an edit or a link reaches nothing', async () => {
     const { tree, start } = await both({ a: 'a\n' })
     const dir = tempDir('igor-two-phase-')
     symlinkSync('/etc/passwd', join(dir, 'link'))
-    const linked = await tree.snapshot(dir, await tree.treeOf(start))
-    const copy = await tree.copy(linked.tree)
+    const over = await tree.treeOf(start)
+    const nothing: Reading = { held: new Map(), paths: new Map(), began: 0n }
+    const copy = await tree.copy(await tree.lay(over, between(nothing, await tree.snapshot(dir, over, nothing)).changes))
     expect(readFileSync(join(copy, 'link'), 'utf8')).toBe('/etc/passwd')
     expect(git(copy, 'log', '--format=%H', 'origin/main')).toBe(start)
     writeFileSync(join(copy, 'a'), 'edited\n')

@@ -119,7 +119,7 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       Answers #<n>
       ```
 
-- [ ] 4.12 *A conflict left undecided stops the run*: take the conflicted paths from git's own list, and read
+- [x] 4.12 *A conflict left undecided stops the run*: take the conflicted paths from git's own list, and read
       the `keeps` list from the worker's declaration file, which is outside the repository. The prompt of
       each catch-up holds this text, word for word, after the lines that name that file, which is the one
       it means by "the same file":
@@ -128,7 +128,7 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       If you leave a conflicted file exactly as you found it, the run stops, because nothing shows that you decided. Where that version is the one to keep, say so in the same file, in a list beside "reverts": {"reverts": [], "keeps": ["<path>"]}.
       ```
 
-- [ ] 4.13 *A change that the worker took away is put back*: after the worker, and again after the fix round,
+- [x] 4.13 *A change that a worker archived is put back*: after the worker, and again after the fix round,
       put it back in the loop's own tree, never in the worker's directory. The body names the change and
       the specs that went back. Where nothing is then left to publish, the handoff names that change and
       those specs
@@ -158,7 +158,7 @@ Code is cited by file and name. A fenced text goes in as it stands, unless its t
       "The links in these decision records were not checked: <paths>."
       The loop takes what `spec_check.py sign` and `spec_check.py records` found from the text they print. Reading it as JSON instead, and
       checking at startup that the script can print that JSON, is left to a pull request of its own.
-- [x] 5.3 Where the script or the read finds something, one fix round, and then a second read. Each step gets an outbox of its own, empty at its start
+- [x] 5.3 Where the script or the read finds something, one fix round, and then the script once more. No change is read twice. Each step gets an *outbox* of its own: a directory, empty at its start, in which its worker leaves files for the loop
 - [x] 5.4 The archive, then `spec_check.py` on the tree that results, and a read of each decision record that
       it then names as due one. Only after that decide whether a phase two that changed nothing outside
       the specification path has anything to publish, because an archive can be all that it publishes.

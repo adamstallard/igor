@@ -98,7 +98,7 @@ describe.skipIf(!installed)("the real script's own check of the pushed commits",
     git(origin, 'branch', 'work')
 
     const first = await run(origin, {}, (dir) => write(dir, CHANGE), '', undefined, [FINDING])
-    expect(first.steps).toEqual(['read', 'fix', 'read'])
+    expect(first.steps).toEqual(['read', 'fix'])
     ci(origin)
 
     const later = commit(origin, { 'src/other.ts': 'o\n', 'openspec/specs/other/spec.md': '# other Specification\n\n## Purpose\n\nSomething else that the repository does, unrelated to invoices.\n\n## Requirements\n\n### Requirement: Other\n\nIt SHALL do something else.\n\n#### Scenario: Other\n\n- **WHEN** it runs\n- **THEN** it does\n' })

@@ -151,6 +151,7 @@ function world(base: Record<string, string> = {}) {
       const pull = pulls.find((o) => o.number === p.number)!
       pull.requests = [...pull.requests, { reviewer: login, kind: 'requested', at: tick() }]
     },
+    fileUrl: (_repo, commit, path) => `https://host.invalid/${commit}/${path}`,
     othersOpen: async () => state.others,
   }
   const tracker = {
@@ -333,17 +334,20 @@ describe('a first run', () => {
     expect(w.posts.at(-1)).toContain(`[fake] ${X}/proposal.md:1: says ERROR`)
   })
 
-  // @scenario two-phase-workflow: What remains is listed for the reviewer
+  // @scenario two-phase-workflow: A finding that only a person can decide becomes a question
   // @scenario two-phase-workflow: A stranger's pull request is left out
-  it('lists what its second read still finds, and how many pull requests were not compared', async () => {
+  it('counts the questions that its fix round left, and how many pull requests were not compared', async () => {
     const w = world()
     w.state.others.leftOut = 1
     await w.run(ITEM, {
-      work: specify, fix: ({ cwd }) => (write(cwd, { [`${X}/proposal.md`]: '# Export, again\n' }), 'Fixed one.'),
-      reads: [`${finding('two rules conflict')}\n${CLEAN}`, `${finding('fixes #12 @alice')}\n${CLEAN}`],
+      work: specify, fix: ({ cwd }) => (write(cwd, { [`${X}/design.md`]: '## Open Questions\n\n- Which format?\n' }), 'Asked one.\nFindings fixed: 1'),
+      reads: [`${finding('fixes #12 @alice')}\n${CLEAN}`],
     })
-    expect(w.sessions.map((s) => s.reader !== undefined)).toEqual([false, true, false, true])
-    expect(w.pull().body).toMatch(/The consistency read still finds in ` export `:\n\n```text\n[^`]*Why: fixes #12 @alice/)
+    expect(w.sessions.map((s) => s.reader !== undefined)).toEqual([false, true, false])
+    const link = `https://host.invalid/${git(w.origin, 'rev-parse', w.pull().branch)}/${X}/design.md`
+    expect(w.pull().body).toContain(`\n\` export \` has [1 open question](${link}).\n`)
+    expect(w.pull().body).toContain('\nAsked one.\n\n')
+    expect(w.pull().body).not.toMatch(/fixes #12|@alice|Findings fixed|Which format/)
     expect(w.pull().body).toContain('1 open pull request from forks was not compared')
   })
 })
@@ -458,9 +462,9 @@ describe('a run that cannot finish', () => {
       work: specify, fix: () => denied('fixed'), reads: [`${finding('two rules conflict')}\n${CLEAN}`],
       gate: async (running) => (asked.push(running), { seat: 'one', exhausted: () => false, reason: '' }) as unknown as Gate,
     })
-    expect(asked).toEqual([true, true, true])
+    expect(asked).toEqual([true, true])
     expect(w.rows.map((row) => [row.execution.kind, row.execution.cures])).toEqual([
-      ['worker', undefined], ['later', undefined], ['later', ['role:frontend:commands']], ['later', undefined],
+      ['worker', undefined], ['later', undefined], ['later', ['role:frontend:commands']],
     ])
   })
 
@@ -666,14 +670,13 @@ describe('phase two', () => {
   })
 
   // @scenario two-phase-workflow: An unfinished build leaves the issue open
-  // @scenario two-phase-workflow: An unfinished task is listed for a person
+  // @scenario two-phase-workflow: An unfinished task is counted for a person
   // @scenario two-phase-workflow: A revision that finishes the change closes the issue
   // @scenario two-phase-workflow: A revision of the implementation
   it('leaves the issue open while a task is left, and a revision that finishes it closes it', async () => {
     const w = await approved()
     await w.run(PULL, { work: ({ cwd }) => (write(cwd, { 'src/a.ts': 'half\n' }), 'Half. Fixes #31\n\nRequirements met: yes') })
-    expect(w.pull().body).toContain('because ` export ` has work left: a task of the changes that this work covers is not ticked.')
-    expect(w.pull().body).toContain('- ` 1.1 Build it `')
+    expect(w.pull().body).toContain('because ` export ` has work left: [1 of 1 task is unfinished](https://host.invalid/')
     expect(w.pull().body).not.toMatch(/(closes|fixes) #31/i)
 
     w.review('ann', 'changes-requested', 'Finish it.', { comments: [{ path: 'src/a.ts', line: 1, body: 'Half only.' }] as never })
@@ -692,7 +695,7 @@ describe('phase two', () => {
     const w = await approved()
     await w.run(PULL, { work: (input) => (build(input), 'Built.\n\nRequirements met: no: the header row is missing') })
     expect(w.pull().body).toContain('has work left: its worker said that a requirement is not met.')
-    expect(w.pull().body).toMatch(/Of ` export `, the worker said:\n\n```text\n.*the header row is missing/)
+    expect(w.pull().body).toMatch(/Of the requirements, the worker said:\n\n```text\n.*the header row is missing/)
   })
 
   it('starts nothing on a branch that moved before its worker had a tree', async () => {
@@ -711,9 +714,9 @@ describe('phase two', () => {
   // @scenario two-phase-workflow: A phase two that implements nothing publishes nothing
   it('is handed off where its worker built nothing, and links the pull request', async () => {
     const w = await approved()
-    const r = await w.run(PULL, { work: ({ cwd }) => (write(cwd, DONE), 'Nothing to build.\n\nRequirements met: no: none') })
+    const r = await w.run(PULL, { work: ({ cwd }) => (write(cwd, DONE), 'Nothing to build.\n\nRequirements met: no: the API needs a key') })
     expect([r.outcome, r.handoff, w.pull().title]).toEqual(['handed-off', 'nothing-to-do', 'SPEC: Export invoices'])
-    expect(w.posts.at(-1)).toMatch(/https:\/\/x\/71[^]*Nothing to build/)
+    expect(w.posts.at(-1)).toMatch(/https:\/\/x\/71[^]*Nothing to build[^]*the API needs a key/)
   })
 
   // @scenario two-phase-workflow: A pull request merged during a run gets no commit
@@ -854,13 +857,14 @@ describe('a catch-up', () => {
     expect((await w.cycle()).toContinue[0]!.reason).toBe('https://x/71: catch-up')
     await w.run(PULL, {
       work: ({ cwd }) => (write(cwd, { [`${X}/proposal.md`]: '# Both\n', 'src/c.ts': 'stray\n' }), 'Kept both.'),
-      reads: [`${finding('still off')}\n${CLEAN}`, `${finding('still off')}\n${CLEAN}`],
+      reads: [`${finding('unclear')}\n${CLEAN}`],
+      fix: ({ cwd }) => (write(cwd, { [`${X}/design.md`]: '## Open Questions\n\n- Which format?\n' }), 'Asked one.'),
     })
     const pull = w.pull()
     expect([pull.title, pull.mergeable, w.file(pull.branch, 'src/c.ts')]).toEqual(['SPEC: My title', 'clean', 'c'])
     expect(w.file(pull.branch, `${X}/proposal.md`)).toBe('# Both')
     expect(pull.body).toContain('In my words.')
-    expect(pull.body).toContain('Why: still off')
+    expect(pull.body).toContain('` export ` has [1 open question](')
     expect(w.replies).toEqual([])
   })
 
@@ -876,17 +880,6 @@ describe('a catch-up', () => {
     } as const
     const r = await w.run(PULL, {}, { item: item({ inFlight }) })
     expect([r.outcome, asked.length, w.log, w.sessions.length]).toEqual(['caught-up', 1, [], 2])
-  })
-
-  it('leaves out notes, and nothing of the description, where the body has no room', async () => {
-    const w = await conflicting()
-    const words = 'A person wrote this. '.repeat(3000)
-    w.pulls[0]!.body += `\n${words}`
-    const many = `${finding('y'.repeat(3900))}\n\n${finding('z'.repeat(3900))}\n${CLEAN}`
-    await w.run(PULL, { work: ({ cwd }) => (write(cwd, { [`${X}/proposal.md`]: '# Both\n' }), 'Kept.'), reads: [many, many] })
-    expect(w.pull().body.length).toBeLessThan(65_536)
-    expect(w.pull().body).toContain(words)
-    expect(w.pull().body).toContain('did not fit here')
   })
 
   it('publishes a merge that git finds clean with no worker', async () => {
@@ -905,6 +898,22 @@ describe('a catch-up', () => {
     const r = await w.run(PULL, { work: () => 'I could not decide.' })
     expect([r.outcome, r.handoff]).toEqual(['handed-off', 'failure'])
     expect(w.posts.at(-1)).toContain(`a conflict with main is not resolved in \` ${X}/proposal.md \``)
+  })
+
+  // @scenario two-phase-workflow: A catch-up keeps the description
+  it('still says that the description is of the specification, where phase two died before it wrote its own', async () => {
+    const w = await approved()
+    const edit = w.edit
+    w.deps.twoPhase.pulls.edit = async () => { throw new GhError('gh: no (HTTP 422)', 422) }
+    await w.run(PULL, { work: build })
+    w.deps.twoPhase.pulls.edit = edit
+    await w.cycle()
+    const said = '**This pull request holds an implementation.**'
+    expect(w.pull().body).toContain(said)
+    git(w.origin, 'checkout', '-q', 'main')
+    commit(w.origin, { 'src/a.ts': 'theirs\n' })
+    await w.run(PULL, { work: ({ cwd }) => (write(cwd, { 'src/a.ts': 'both\n' }), 'Kept both.') })
+    expect(w.pull().body).toContain(said)
   })
 
   // @scenario two-phase-workflow: A conflict in somebody's code goes to a person
@@ -952,12 +961,13 @@ describe('a hand-over after a merge', () => {
     const w = await approved()
     w.merge()
     await w.run(label(w), { work: ({ cwd }) => (write(cwd, DONE), YES) })
-    expect(w.pull().body).toContain('This pull request changes no code. It ticks ` 1.1 Build it ` in ` export `. It archives ` export `.')
+    expect(w.pull().body).toContain('This pull request changes no code. It ticks [1 task](https://host.invalid/')
+    expect(w.pull().body).toContain('-export/tasks.md) of ` export `. It archives ` export `.')
   })
 
   it('goes on saying that it changes no code, after a revision and after a catch-up', async () => {
     const tasks = (first: string, more = '') => ({ [`${X}/tasks.md`]: `- [${first}] 1.1 Build it${more}\n- [ ] 1.2 Check\n` })
-    const says = (files: Record<string, string>): Session => ({ cwd }) => (write(cwd, files), 'Done.\n\nRequirements met: yes')
+    const says = (files: Record<string, string | null>): Session => ({ cwd }) => (write(cwd, files), 'Done.\n\nRequirements met: yes')
     const w = world()
     await w.run(ITEM, { work: ({ cwd }) => (write(cwd, { ...CHANGE, ...tasks(' ') }), 'Specified.') })
     w.merge()
@@ -970,7 +980,13 @@ describe('a hand-over after a merge', () => {
     commit(w.origin, tasks(' ', ' all'))
     expect((await w.run(PULL, { work: says(tasks('x', ' all')) })).reason).toContain('catch-up')
     bodies.push(w.pull().body)
-    expect(bodies.map((body) => body.includes('This pull request changes no code.'))).toEqual([true, true, true])
+    // Code that one revision adds and the next takes out again, and an edit of a spec in force.
+    for (const files of [{ 'src/b.ts': 'b\n' }, { 'src/b.ts': null, 'openspec/specs/other/spec.md': '# Other\n' }]) {
+      w.review('ann', 'changes-requested', 'Another way.')
+      await w.run(PULL, { work: says(files) })
+      bodies.push(w.pull().body)
+    }
+    expect(bodies.map((body) => body.includes('This pull request changes no code.'))).toEqual([true, true, true, false, true])
   })
 
   /**
@@ -993,6 +1009,39 @@ describe('a hand-over after a merge', () => {
     const same: TwoPhaseStart = { from: 'merge', by: 'label', at: w.pulls[0]!.closedAt! }
     for (const start of [early, same, ITEM]) expect((await w.run(start, { work: build })).outcome).toBe('refused')
     expect([w.sessions.length, w.pulls.length]).toEqual([count, 1])
+  })
+
+  it('names a change that it put back, in the body and in a handoff', async () => {
+    const w = await approved()
+    w.merge()
+    w.state.setting = { self: false, by: 'adam', at: w.tick() }
+    const away = X.replace('changes/', 'changes/archive/2026-12-31-')
+    const archived = (cwd: string, text: string) => write(cwd, {
+      [X]: null, ...Object.fromEntries(Object.entries(CHANGE).map(([path, was]) => [path.replace(X, away), was])),
+      'openspec/specs/export/spec.md': text,
+    })
+    const r = await w.run(label(w), { work: ({ cwd }) => (archived(cwd, 'merged\n'), 'Done.') })
+    expect([r.outcome, w.pulls.length]).toEqual(['handed-off', 1])
+    const back = 'The worker archived or deleted ` export `, which was put back. These specs are again what they were before the worker started: ` openspec/specs/export/spec.md `.'
+    expect(w.posts.at(-1)).toContain(back)
+    await w.run(label(w), { work: (input) => (archived(input.cwd, 'merged\n'), write(input.cwd, { 'src/export.ts': 'x\n' }), 'Done.') })
+    expect([w.pulls.length, w.pull().body.includes(back)]).toEqual([2, true])
+  })
+
+  // @scenario two-phase-workflow: An unfinished build leaves the issue open
+  it('leaves the issue open where the base gave the change another name', async () => {
+    const renamed = 'openspec/changes/export-invoices'
+    const list = '- [ ] 1.1 Build it\n- [ ] 1.2 Test it\n- [ ] 1.3 Document it\n'
+    const w = world({ 'src/c.ts': 'c\n' })
+    await w.run(ITEM, { work: ({ cwd }) => (write(cwd, { ...CHANGE, [`${X}/tasks.md`]: list }), 'Specified.') })
+    w.merge()
+    await w.run(label(w), { work: ({ cwd }) => (write(cwd, { [`${X}/tasks.md`]: list.replace('[ ]', '[x]'), 'src/c.ts': 'ours\n' }), 'Half.\n\nRequirements met: no: tests are left') })
+    git(w.origin, 'checkout', '-q', 'main')
+    git(w.origin, 'mv', X, renamed)
+    commit(w.origin, { 'src/c.ts': 'theirs\n' }, 'rename the change')
+    await w.run(PULL, { work: ({ cwd }) => (write(cwd, { 'src/c.ts': 'both\n' }), 'Kept both.\n\nRequirements met: no: tests are left') })
+    expect(w.pull().body).toContain('` export-invoices ` has work left: [2 of 3 tasks are unfinished](')
+    expect(w.pull().body).not.toContain('Closes #31')
   })
 
   it('gives the reason of a failed archive, however long it is', async () => {

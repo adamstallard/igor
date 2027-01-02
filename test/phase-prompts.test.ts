@@ -70,6 +70,14 @@ describe('the prompts of each run', () => {
     }
   })
 
+  it('say in a catch-up how to keep a conflicted file as it is, word for word', () => {
+    for (const phase of ['one', 'two'] as const) {
+      expect(catchUpPrompt(candidate, phase, ['add-x'], artifact, '/out', ['a'], [])).toContain(
+        'If you leave a conflicted file exactly as you found it, the run stops, because nothing shows that you decided. Where that version is the one to keep, say so in the same file, in a list beside "reverts": {"reverts": [], "keeps": ["<path>"]}.',
+      )
+    }
+  })
+
   it('end past phase one with the question about the requirements, word for word', () => {
     for (const prompt of two) {
       expect(prompt.endsWith(ANSWER)).toBe(true)

@@ -1,9 +1,10 @@
-import { spawn } from 'node:child_process'
-import { lstat, mkdir, mkdtemp, open, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { FORWARDED } from './execute.js'
 import { hostAnswers } from './host-answers.js'
+import { GITLINK, nulList, readPaths, type Reading, type Stored } from './path-state.js'
+import { runProgram, type Ran } from './run-program.js'
 import {
   gitEnv, minted, named, nulSeparated, overNetwork, repositoryUrl, showName, TREE_PREFIX, TreeError,
   type GitToken, type HostCheck,
@@ -13,10 +14,9 @@ import {
  * The loop's own clone for a two-phase run. The loop checks, archives and commits here, and never in
  * the directory a worker wrote to.
  *
- * **Never run git on a worker's own `.git`, and never check its files out with git settings of its
- * own.** A worker can write `.git/config`, and several of its keys name a program that the next git
- * command runs. So git reads the worker's files with this clone's `.git` and its configuration, and no
- * hook ever runs.
+ * **Never run git on a worker's own `.git`, and never check its files out with the git settings that it
+ * wrote.** A worker can write `.git/config`, and several of its keys name a program that the next git
+ * command runs. `path-state.ts` reads the worker's files without git, and no hook ever runs here.
  */
 
 /**
@@ -43,13 +43,6 @@ export interface BaseMerge {
   conflicts: PathName[]
 }
 
-/** What the worker's directory held at one moment. */
-export interface Snapshot {
-  tree: string
-  /** Paths that could not be read, in `latin1`, so that distinct bytes stay distinct. */
-  unreadable: ReadonlySet<string>
-}
-
 export interface Author {
   name: string
   email: string
@@ -60,20 +53,6 @@ export interface NewCommit {
   message: string
 }
 
-interface Ran {
-  code: number
-  stdout: Buffer
-  stderr: string
-}
-
-/** How long one program may run. spec-check gives each `openspec` it starts a shorter limit of its own. */
-const PROGRAM_LIMIT_MS = 15 * 60 * 1000
-
-/** A tree entry whose mode says it is a commit of another repository. */
-export const GITLINK = '160000'
-export const SYMLINK = '120000'
-const isFile = (mode: string): boolean => mode.startsWith('100')
-
 /**
  * Attributes that outrank every `.gitattributes` in the repository. spec-check's script reads a
  * change through `git archive`, which could otherwise hide a file from it, or give it other text than GitHub shows.
@@ -81,37 +60,6 @@ const isFile = (mode: string): boolean => mode.startsWith('100')
 const ATTRIBUTES = '* !export-ignore !export-subst\nopenspec/** !working-tree-encoding\n'
 
 const latin1 = (name: Buffer): string => name.toString('latin1')
-const bytes = (name: string): Buffer => Buffer.from(name, 'latin1')
-const nulList = (names: readonly Buffer[]): Buffer => Buffer.concat(names.flatMap((n) => [n, Buffer.from([0])]))
-
-/** Runs a program to its end, with exactly the environment given. */
-export function runProgram(
-  command: string,
-  args: readonly string[],
-  options: { cwd: string; env: NodeJS.ProcessEnv; input?: Buffer },
-): Promise<Ran> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd: options.cwd,
-      env: options.env,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: PROGRAM_LIMIT_MS,
-      killSignal: 'SIGKILL',
-    })
-    const out: Buffer[] = []
-    const err: Buffer[] = []
-    child.stdout.on('data', (c: Buffer) => out.push(c))
-    child.stderr.on('data', (c: Buffer) => err.push(c))
-    // A program that exits without reading its input closes the pipe. Its exit code says what happened.
-    child.stdin.on('error', () => undefined)
-    child.stdin.end(options.input)
-    child.on('error', reject)
-    child.on('close', (code, signal) => {
-      if (code === null) return reject(new TreeError(`${command} ${args[0] ?? ''} was ended by ${signal}`))
-      resolve({ code, stdout: Buffer.concat(out), stderr: Buffer.concat(err).toString('utf8') })
-    })
-  })
-}
 
 /**
  * The environment of each program the loop runs here. A git command may get a few more variables, such
@@ -218,6 +166,11 @@ export class LoopTree {
     await this.git(['update-ref', '--no-deref', 'HEAD', `${commit}^{commit}`])
   }
 
+  /** The commit at which this branch left the base, or last took it in. */
+  leftBaseAt(): Promise<string> {
+    return this.line('merge-base', this.start, `refs/remotes/${this.baseRef}`)
+  }
+
   treeOf(commit: string): Promise<string> {
     return this.line('rev-parse', '--verify', `${commit}^{tree}`)
   }
@@ -256,7 +209,7 @@ export class LoopTree {
   }
 
   /** Every file of `tree`, or of `under` in it. The keys are paths in `latin1`. */
-  async files(tree: string, under?: string): Promise<Map<string, { mode: string; blob: string; name: PathName }>> {
+  async files(tree: string, under?: string): Promise<Map<string, Stored & { name: PathName }>> {
     const listed = await this.git(['ls-tree', '-r', '-z', '--full-tree', tree, ...(under === undefined ? [] : ['--', under])])
     return new Map(
       nulSeparated(listed).map((entry) => {
@@ -297,131 +250,31 @@ export class LoopTree {
     // Named `HEAD`, as in the worker's directory, because git puts the two names into the paths of
     // some conflicts, and the same conflict has to get the same path in both places.
     await this.moveHead(this.start)
-    const ran = await this.tryGit(['merge-tree', '--write-tree', '-z', '--name-only', '--no-messages', 'HEAD', broughtIn])
+    // The attributes are those of the files that the worker's own merge starts from. They can name a way
+    // to merge a file, and without them the two merges could differ in what conflicts.
+    const ran = await this.tryGit([`--attr-source=${this.start}`, 'merge-tree', '--write-tree', '-z', '--name-only', '--no-messages', 'HEAD', broughtIn])
     if (ran.code > 1) throw new TreeError(`git merge-tree: ${ran.stderr.trim()}`)
     const [tree, ...conflicts] = nulSeparated(ran.stdout)
     return { broughtIn, tree: tree!.toString('latin1').trim(), conflicts: conflicts.map(named) }
   }
 
   /**
-   * Reads every file of a worker's directory into this clone. A link is read as a link and never
-   * followed, and an ignored file is left out unless `over`, the tree the directory was made from,
-   * holds it.
+   * The state of every path in a worker's directory. `over` is the tree the directory was made from, and
+   * `earlier` a reading from before the worker started. A file under `openspec/` never counts as ignored,
+   * since leaving one out could split a specification.
    */
-  async snapshot(directory: string, over: string): Promise<Snapshot> {
-    const env = { GIT_INDEX_FILE: join(await this.directory('index'), 'index') }
-    const there = [
-      // The attributes of the tree the worker was given, not those it may have written. They decide
-      // how a line ending is stored, so new ones would make untouched files look changed.
-      `--attr-source=${over}`,
-      `--git-dir=${join(this.path, '.git')}`,
-      `--work-tree=${directory}`,
-      '-c', 'core.symlinks=true', '-c', 'core.fileMode=true', '-c', 'core.ignoreCase=false',
-      '-c', 'core.precomposeUnicode=false', '-c', 'advice.addEmbeddedRepo=false',
-    ]
-    const git = async (args: string[], input?: Buffer, accepted = 0): Promise<Buffer> => {
-      const ran = await runProgram('git', [...there, ...args], {
-        cwd: directory,
-        env: { ...this.env, ...env },
-        ...(input === undefined ? {} : { input }),
-      })
-      if (ran.code > accepted) throw new TreeError(`git ${args[0]}: ${ran.stderr.trim() || ran.code}`)
-      return ran.stdout
-    }
-    const ignored = async (names: readonly Buffer[]): Promise<Set<string>> =>
-      names.length === 0
-        ? new Set()
-        : new Set(nulSeparated(await git(['check-ignore', '--no-index', '-z', '--stdin'], nulList(names), 1)).map(latin1))
-    const listed = async (...args: string[]): Promise<string[]> =>
-      nulSeparated(await git(['ls-files', '-z', ...args])).map(latin1)
-
-    const written = async (): Promise<string> => (await git(['write-tree'])).toString('latin1').trim()
-
-    const held = await this.files(over)
-    const found = await unreadableIn(directory)
-    const skipped = await ignored(found)
-    const holds = (name: string): boolean => [...held.keys()].some((path) => path === name || path.startsWith(`${name}/`))
-    const unreadable = new Set(found.map(latin1).filter((name) => !skipped.has(name) || holds(name)))
-
-    // Into an empty index, so that a file whose name changed only in case is seen under its new name.
-    const specs = (names: Iterable<string>, magic: string): Buffer[] =>
-      [...names].map((name) => Buffer.concat([Buffer.from(magic), bytes(name)]))
-    const fromList = ['--ignore-errors', '--pathspec-from-file=-', '--pathspec-file-nul']
-    try {
-      await git(['add', '-A', ...fromList], nulList([Buffer.from('.'), ...specs(unreadable, ':(exclude,literal)')]), 1)
-    } catch {
-      // An attribute can have git convert a file to another encoding. Where git cannot convert one file,
-      // it adds none. So each file is added on its own, and the ones that git refuses are found below.
-      for (const name of await listed('--others', '--exclude-standard')) {
-        if (!unreadable.has(name)) await git(['add', ...fromList], nulList(specs([name], ':(literal)')), 128)
-      }
-    }
-
-    // What is left is held by `over` and ignored, so `add` passed over it, or it is gone.
-    const indexed = new Set(await listed())
-    const missing: Buffer[] = []
-    for (const name of held.keys()) {
-      if (!indexed.has(name) && !unreadable.has(name) && (await isPlainFile(directory, bytes(name)))) missing.push(bytes(name))
-    }
-    const tracked = await ignored(missing)
-    if (tracked.size > 0) await git(['add', '-f', ...fromList], nulList(specs(tracked, ':(literal)')), 1)
-
-    // `add` passes over a submodule, whose directory is there but holds nothing that git may take.
-    const modules = [...held].filter(([name, { mode }]) => mode === GITLINK && ![...indexed].some((path) => path.startsWith(`${name}/`)))
-    for (const [name, { blob }] of modules) {
-      if (!unreadable.has(name) && (await isDirectory(directory, bytes(name)))) {
-        await git(['update-index', '-z', '--index-info'], nulList([Buffer.concat([Buffer.from(`${GITLINK} ${blob}\t`), bytes(name)])]))
-      }
-    }
-
-    // For a file that git converts on its own judgement (`text=auto`), `add` keeps the line endings that
-    // the index already holds for that path. So a changed file is added again over its earlier content.
-    const before = (await this.difference(over, await written())).flatMap(({ path, rawName, mode }) => {
-      const name = rawName ?? Buffer.from(path)
-      const was = held.get(latin1(name))
-      return was !== undefined && isFile(was.mode) && mode !== undefined && isFile(mode) ? [{ name, was }] : []
+  async snapshot(directory: string, over: string, earlier?: Reading): Promise<Reading> {
+    return readPaths(directory, {
+      over, held: await this.files(over), gitDir: join(this.path, '.git'), env: this.env, scratch: this.root,
+      unignored: 'openspec', ...(earlier === undefined ? {} : { earlier }),
     })
-    if (before.length > 0) {
-      const entries = before.map(({ name, was }) => Buffer.concat([Buffer.from(`${was.mode} ${was.blob}\t`), name]))
-      await git(['update-index', '-z', '--index-info'], nulList(entries))
-      await git(['add', '-f', ...fromList], nulList(specs(before.map((b) => latin1(b.name)), ':(literal)')))
-    }
-
-    const now = new Set(await listed())
-    for (const name of tracked) if (!now.has(name)) unreadable.add(name)
-    // Anything still untracked is a path that git would not take.
-    for (const name of await listed('--others', '--exclude-standard')) unreadable.add(name.replace(/\/$/, ''))
-    return { tree: await written(), unreadable }
-  }
-
-  /**
-   * What a worker changed between two snapshots, and the paths it left that cannot be read: each of
-   * those is in `unreadable` only, because nothing says what it holds. A change at a name that is not
-   * text is among them too, because the rest of the run handles paths as text.
-   */
-  async changed(before: Snapshot, after: Snapshot): Promise<{ changes: Change[]; unreadable: PathName[] }> {
-    const unread = [...after.unreadable].filter((name) => !before.unreadable.has(name))
-    const covered = (name: string): boolean =>
-      [...after.unreadable].some((path) => name === path || name.startsWith(`${path}/`))
-    const changes = (await this.difference(before.tree, after.tree)).filter(
-      (c) => !covered(latin1(c.rawName ?? Buffer.from(c.path))),
-    )
-    return {
-      changes: changes.filter((c) => c.rawName === undefined && c.mode !== GITLINK),
-      unreadable: [
-        ...unread.map((name) => named(bytes(name))),
-        ...changes.filter((c) => c.rawName !== undefined || c.mode === GITLINK).map(({ path, rawName }) => ({
-          path,
-          ...(rawName === undefined ? {} : { rawName }),
-        })),
-      ],
-    }
   }
 
   /** `tree` with each changed file in the place of the one it had, and each removed file gone. */
   async lay(tree: string, changes: readonly Change[]): Promise<string> {
     await this.stage(tree)
-    const entry = (c: Change): Buffer => Buffer.from(`${c.mode ?? '0'} ${c.blob ?? '0'.repeat(tree.length)}\t${c.path}`)
+    const entry = (c: Change): Buffer =>
+      Buffer.concat([Buffer.from(`${c.mode ?? '0'} ${c.blob ?? '0'.repeat(tree.length)}\t`), c.rawName ?? Buffer.from(c.path)])
     const removed = changes.filter((c) => c.mode === undefined)
     const written = changes.filter((c) => c.mode !== undefined)
     // Removals first, so that a directory can become a file.
@@ -498,59 +351,3 @@ export class LoopTree {
 
 /** A name for a person to read. */
 export const shown = (name: PathName): string => (name.rawName === undefined ? name.path : showName(name))
-
-const isDirectory = (directory: string, name: Buffer): Promise<boolean> =>
-  lstat(Buffer.concat([Buffer.from(`${directory}/`), name])).then((found) => found.isDirectory(), () => false)
-
-/** Whether `name` is a file or a link of the directory itself, reached through no link. */
-async function isPlainFile(directory: string, name: Buffer): Promise<boolean> {
-  const parts = latin1(name).split('/')
-  for (let n = 1; n <= parts.length; n++) {
-    const at = Buffer.concat([Buffer.from(`${directory}/`), bytes(parts.slice(0, n).join('/'))])
-    const found = await lstat(at).catch(() => undefined)
-    if (found === undefined) return false
-    if (n < parts.length ? !found.isDirectory() : found.isDirectory()) return false
-  }
-  return true
-}
-
-/**
- * The paths under `directory` that git would pass over without a word, or would fail on: a directory
- * or a file that cannot be opened, another repository, and anything that is no file, link or directory.
- */
-async function unreadableIn(directory: string): Promise<Buffer[]> {
-  const out: Buffer[] = []
-  const at = (name: Buffer): Buffer => Buffer.concat([Buffer.from(`${directory}/`), name])
-  const walk: Buffer[] = [Buffer.alloc(0)]
-  for (let here = walk.pop(); here !== undefined; here = walk.pop()) {
-    const top = here.length === 0
-    const entries = await readdir(at(here), { withFileTypes: true, encoding: 'buffer' }).catch(() => undefined)
-    if (entries === undefined) {
-      if (top) throw new TreeError(`cannot read ${directory}`)
-      out.push(here)
-      continue
-    }
-    const repository = entries.some((e) => /^\.git$/i.test(latin1(e.name)))
-    if (repository && !top) {
-      out.push(here)
-      continue
-    }
-    for (const entry of entries) {
-      if (top && /^\.git$/i.test(latin1(entry.name))) continue
-      const name = top ? entry.name : Buffer.concat([here, Buffer.from('/'), entry.name])
-      if (entry.isDirectory()) walk.push(name)
-      else if (entry.isSymbolicLink()) continue
-      else if (!entry.isFile() || !(await opens(at(name)))) out.push(name)
-    }
-  }
-  return out
-}
-
-async function opens(path: Buffer): Promise<boolean> {
-  try {
-    await (await open(path, 'r')).close()
-    return true
-  } catch {
-    return false
-  }
-}

@@ -21,7 +21,8 @@ const visible = (text: string): string =>
 
 /** Text on one line, as inline code. */
 export function asCode(text: string): string {
-  const shown = withoutMarks(visible(text))
+  // GitHub's parser takes no run of more than 80 backticks for the start of inline code.
+  const shown = withoutMarks(visible(text)).replace(/`{40,}/g, (run) => `[${run.length} backticks]`)
   const ticks = fence(shown, 1)
   // GitHub takes one space off each end of inline code that has one at both, so these are not shown.
   return `${ticks} ${shown} ${ticks}`
@@ -34,7 +35,9 @@ export function asCodeBlock(text: string): string {
   return `${ticks}text\n${shown}\n${ticks}`
 }
 
-export const cut = (text: string, room: number): string => (text.length > room ? `${text.slice(0, room)}\n[cut]` : text)
+/** The start of the text. A number never ends it half way, since the rest could be the number of another issue. */
+export const cut = (text: string, room: number): string =>
+  text.length > room ? `${text.slice(0, room).replace(/(?<!\d)\d+$/, '')}\n[cut]` : text
 
 /**
  * A code block of the text, cut so that the block takes about `room` characters. It can be longer than the

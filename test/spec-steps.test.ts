@@ -1,4 +1,5 @@
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -6,7 +7,7 @@ import { DECLARATION_FILE, type WorkerOutput } from '../src/execute.js'
 import type { LoopTree } from '../src/loop-tree.js'
 import { onSpecificationPath } from '../src/phases.js'
 import {
-  finishRun, reportIn, StepError, tasksIn, withoutMarks,
+  finishRun, keeps, reportIn, StepError, withoutMarks,
   type SpecOutcome, type SpecRun, type StepInput,
 } from '../src/spec-steps.js'
 import { commit, commitEntry, git, openTree, upstream, workerTree, write } from './support/two-phase.js'
@@ -93,7 +94,7 @@ async function go(setup: Setup) {
         }))
   const outcome = finishRun(
     tree, run,
-    { directory: dir, outbox, before, message: setup.message ?? '', ...(merge === undefined ? {} : { merge: { ...merge, baseChanges } }) },
+    { directory: dir, outbox, before, ...(setup.message === undefined && setup.work === undefined ? {} : { message: setup.message ?? '' }), ...(merge === undefined ? {} : { merge: { ...merge, baseChanges } }) },
     async (input) => {
       steps.push(input)
       if (input.step === 'fix') return { result: setup.fix?.(input) ?? '' }
@@ -130,6 +131,7 @@ const stopped = async (made: Awaited<ReturnType<typeof go>>): Promise<Stopped> =
 }
 
 const BUILD = { kind: 'phase-two', phase: 'two', changes: ['add-x'], subject: 'Add x' } as const
+const CATCH_UP = { kind: 'catch-up', subject: 'Merge main into work' } as const
 const YES = 'Built it.\n\nRequirements met: yes'
 
 describe('what phase one publishes', () => {
@@ -148,6 +150,32 @@ describe('what phase one publishes', () => {
     expect(files.has('src/b.ts')).toBe(true)
     expect(await text('src/a.ts')).toBe('a\n')
     expect(files.has(`${X}/proposal.md`)).toBe(true)
+  })
+
+  // A file cannot stay where the specification now needs a directory, so leaving it out is not possible.
+  it('stops where the specification takes the place of a file that it may not change', async () => {
+    const file = await go({
+      base: { 'openspec/specs/foo': 'a file\n' },
+      work: (dir) => { write(dir, { ...CHANGE, 'openspec/specs/foo': null }); write(dir, { 'openspec/specs/foo/decisions.md': 'why\n' }) },
+    })
+    expect(await stopped(file)).toMatchObject({ why: 'unreadable', about: ['openspec/specs/foo'] })
+    const under = await go({
+      base: { 'openspec/specs/foo/decisions.md/a': 'a\n' },
+      work: (dir) => { write(dir, { ...CHANGE, 'openspec/specs/foo/decisions.md': null }); write(dir, { 'openspec/specs/foo/decisions.md': 'why\n' }) },
+    })
+    expect(await stopped(under)).toMatchObject({ why: 'unreadable', about: ['openspec/specs/foo/decisions.md/a'], dropped: [] })
+    const origin = upstream({ 'docs/openspec/a': 'a\n' })
+    symlinkSync('docs/openspec', join(origin, 'openspec'))
+    const start = commit(origin, {})
+    const dir = workerTree(origin)
+    const tree = await openTree(origin, start)
+    open.push(tree)
+    const before = await tree.snapshot(dir, await tree.treeOf(start))
+    write(dir, { openspec: null })
+    write(dir, CHANGE)
+    const run: SpecRun = { kind: 'first', phase: 'one', changes: [], answers: [], subject: 's', author: AUTHOR, script: SCRIPT, others: [] }
+    const link = await finishRun(tree, run, { directory: dir, outbox: tempDir('igor-two-phase-'), before, message: '' }, async () => ({ result: clean() }))
+    expect(link).toMatchObject({ kind: 'stopped', why: 'unreadable', about: ['openspec'] })
   })
 
   // @scenario two-phase-workflow: A rename onto the specification path is split
@@ -190,7 +218,8 @@ describe('what phase one publishes', () => {
 
   // @scenario two-phase-workflow: A worker that wrote only code publishes nothing
   it('stops where no change was written', async () => {
-    const made = await go({ work: (dir) => write(dir, { 'src/new.ts': 'x\n', [`${'openspec/changes/archive/2026-01-01-y'}/proposal.md`]: 'x\n' }) })
+    const old = 'openspec/changes/archive/2026-01-01-y/proposal.md'
+    const made = await go({ base: { [old]: 'old\n' }, work: (dir) => write(dir, { 'src/new.ts': 'x\n', [old]: 'edited\n' }) })
     expect(await stopped(made)).toMatchObject({ why: 'no-change', dropped: ['src/new.ts'] })
   })
 
@@ -215,7 +244,6 @@ describe('what phase one publishes', () => {
 })
 
 describe('a catch-up', () => {
-  const CATCH_UP = { kind: 'catch-up', subject: 'Merge main into work' } as const
   const branch = { ...CHANGE, 'src/a.ts': 'a\n' }
 
   // @scenario two-phase-workflow: A catch-up's stray edit is dropped
@@ -254,6 +282,141 @@ describe('a catch-up', () => {
     expect(await stopped(made)).toMatchObject({ why: 'still-conflicts', about: [`${X}/tasks.md`] })
   })
 
+  // Git leaves no marker in any of these, so only its own list says that they conflict.
+  // @scenario two-phase-workflow: A binary file that the worker did not touch
+  it('stops on a conflict without markers that the worker neither changed nor declared', async () => {
+    const setup: Setup = {
+      base: { 'logo.bin': 'a\0', 'gone.txt': 'a\n'.repeat(9) },
+      branch: { 'logo.bin': 'b\0', 'gone.txt': `${'a\n'.repeat(9)}more\n` },
+      later: { 'logo.bin': 'c\0', 'gone.txt': null },
+      run: { ...CATCH_UP, phase: 'two' },
+    }
+    const names = ['gone.txt', 'logo.bin']
+    expect(await stopped(await go(setup))).toMatchObject({ why: 'still-conflicts', about: names })
+    const changed = await go({ ...setup, work: (dir) => write(dir, { 'logo.bin': 'd\0', 'gone.txt': null }) })
+    expect(await (await ready(changed)).text('logo.bin')).toBe('d\0')
+    // A change of mode alone decides nothing about the content.
+    const mode = await go({ ...setup, work: (dir) => { write(dir, { 'gone.txt': null }); chmodSync(join(dir, 'logo.bin'), 0o755) } })
+    expect(await stopped(mode)).toMatchObject({ about: ['logo.bin'] })
+
+    const declare = (content: object) => (_: string, outbox: string) => writeFileSync(join(outbox, DECLARATION_FILE), JSON.stringify(content))
+    const kept = await go({ ...setup, work: declare({ reverts: [{ path: 'gone.txt', discards: 'deleted' }], keeps: names }) })
+    expect(await (await ready(kept)).text('logo.bin')).toBe('b\0')
+    expect(await stopped(await go({ ...setup, work: declare({ keeps: ['*', 'logo.bin'] }) }))).toMatchObject({ about: ['gone.txt'] })
+    // Keeping the branch's version of a file that the base deleted also undoes the base's change, and that
+    // needs a declaration of its own.
+    expect(await stopped(await go({ ...setup, work: declare({ keeps: names }) }))).toMatchObject({ why: 'undoes-base' })
+  })
+
+  it('takes a changed mode for the decision where the mode is all that conflicts', async () => {
+    const made = async (work: (file: string) => void) => {
+      const origin = upstream({ a: 'a\n' })
+      git(origin, 'checkout', '-q', '-b', 'work')
+      const start = commit(origin, { 'run.sh': 'echo\n' })
+      git(origin, 'checkout', '-q', 'main')
+      write(origin, { 'run.sh': 'echo\n' })
+      chmodSync(join(origin, 'run.sh'), 0o755)
+      const base = commit(origin, {})
+      const dir = workerTree(origin, 'work')
+      expect(() => git(dir, 'merge', '--no-commit', '--no-ff', base)).toThrow()
+      const tree = await openTree(origin, start)
+      open.push(tree)
+      const merge = { ...(await tree.merge(base)), baseChanges: [] }
+      expect(merge.conflicts).toEqual([{ path: 'run.sh' }])
+      const before = await tree.snapshot(dir, merge.tree)
+      work(join(dir, 'run.sh'))
+      const run: SpecRun = { kind: 'catch-up', phase: 'two', changes: [], answers: [], subject: 's', author: AUTHOR, script: SCRIPT, others: [] }
+      return finishRun(tree, run, { directory: dir, outbox: '', before, message: '', merge }, async () => ({ result: clean() }))
+    }
+    expect(await made((file) => chmodSync(file, 0o755))).toMatchObject({ kind: 'ready' })
+    expect(await made(() => undefined)).toMatchObject({ kind: 'stopped', about: ['run.sh'] })
+  })
+
+  // Node reads no file that is longer than its longest string.
+  it('takes a declaration that it cannot read for none', async () => {
+    const made = await go({
+      base: { a: 'old\n' }, branch: { a: 'ours\n' }, later: { a: 'theirs\n' }, run: { ...CATCH_UP, phase: 'two' },
+      work: (dir, outbox) => { write(dir, { a: 'both\n' }); writeFileSync(join(outbox, DECLARATION_FILE), ''); truncateSync(join(outbox, DECLARATION_FILE), 600 * 1024 * 1024) },
+    })
+    await ready(made)
+  })
+
+  // The worker's own git merges by the repository's attributes. By others, the loop could find a conflict
+  // that the worker never saw.
+  it("merges by the repository's attributes, as the worker's directory was merged", async () => {
+    const lines = (first: string, last: string): string => `${first}\n${'same\n'.repeat(9)}${last}\n`
+    const setup: Setup = {
+      base: { '.gitattributes': 'LOG merge=union\nlock -merge\n', LOG: 'old\n', lock: lines('a', 'z'), b: '1\n' },
+      branch: { LOG: 'ours\nold\n', lock: lines('ours', 'z'), b: '2\n' },
+      later: { LOG: 'theirs\nold\n', lock: lines('a', 'theirs'), b: '3\n' },
+      work: (dir) => write(dir, { b: '4\n' }), run: { ...CATCH_UP, phase: 'two' },
+    }
+    expect(await stopped(await go(setup))).toMatchObject({ why: 'still-conflicts', about: ['lock'] })
+    const { text } = await ready(await go({ ...setup, work: (dir) => write(dir, { b: '4\n', lock: 'both\n' }) }))
+    expect(await text('LOG')).toBe('ours\ntheirs\nold\n')
+  })
+
+  it('finds a marker of any length that the repository sets', async () => {
+    const text = (first: string, last: string): string => `${first}\n${'same\n'.repeat(9)}${last}\n`
+    const made = await go({
+      base: { '.gitattributes': '*.md conflict-marker-size=32\n', 'd.md': text('a', 'z') }, branch: { 'd.md': text('b', 'y') }, later: { 'd.md': text('c', 'x') },
+      run: { ...CATCH_UP, phase: 'two' },
+      work: (dir) => write(dir, { 'd.md': readFileSync(join(dir, 'd.md'), 'utf8').replace(/^<{32}[^]*?^>{32}.*\n/m, 'settled\n') }),
+    })
+    expect(await stopped(made)).toMatchObject({ why: 'still-conflicts', about: ['d.md'] })
+    // Git itself writes eight characters where both sides renamed the file.
+    const same = 'same\n'.repeat(9)
+    const renamed = await go({
+      base: { old: `a\n${same}` }, branch: { old: null, ours: `b\n${same}` }, later: { old: null, theirs: `c\n${same}` },
+      run: { ...CATCH_UP, phase: 'two' },
+      work: (dir) => { for (const name of ['ours', 'theirs']) write(dir, { [name]: `${readFileSync(join(dir, name), 'utf8')}more\n` }) },
+    })
+    expect(readFileSync(join(renamed.dir, 'ours'), 'utf8')).toMatch(/^<{8} HEAD:ours$/m)
+    expect(await stopped(renamed)).toMatchObject({ why: 'still-conflicts', about: ['ours', 'theirs'] })
+  })
+
+  it('does not take a declaration for a conflict whose markers are still there', async () => {
+    const made = await go({
+      base: { a: 'old\n' }, branch: { a: 'ours\n' }, later: { a: 'theirs\n' }, run: { ...CATCH_UP, phase: 'two' },
+      work: (_, outbox) => writeFileSync(join(outbox, DECLARATION_FILE), '{"keeps": ["a"]}'),
+    })
+    expect(await stopped(made)).toMatchObject({ why: 'still-conflicts', about: ['a'] })
+  })
+
+  it('asks nothing of the old name of a file that both sides renamed', async () => {
+    const text = Array.from({ length: 30 }, (_, n) => `${n}\n`).join('')
+    const made = await go({
+      base: { old: text }, branch: { old: null, ours: text }, later: { old: null, theirs: text }, run: { ...CATCH_UP, phase: 'two' },
+      work: (dir) => write(dir, { ours: null, theirs: `${text}settled\n` }),
+    })
+    expect([...(await ready(made)).files.keys()].sort()).toEqual(['src/a.ts', 'theirs'])
+  })
+
+  it('publishes nothing under a name that git made up', async () => {
+    const setup: Setup = { branch: { both: 'file\n' }, later: { 'both/in': 'x\n' }, run: { ...CATCH_UP, phase: 'two' } }
+    const made = await go({ ...setup, work: (dir) => write(dir, { 'both~HEAD': 'edited\n' }) })
+    expect(await stopped(made)).toMatchObject({ why: 'still-conflicts', about: ['both~HEAD'] })
+    await ready(await go({ ...setup, work: (dir) => renameSync(join(dir, 'both~HEAD'), join(dir, 'both/was')) }))
+  })
+
+  // Opening a pipe waits for somebody to write to it, and a link could lead to the declarations of another run.
+  it('reads no declaration through a pipe or a link', async () => {
+    const elsewhere = join(tempDir('igor-two-phase-'), 'keeps.json')
+    writeFileSync(elsewhere, '{"keeps": ["logo.bin"]}')
+    for (const plant of [(at: string) => symlinkSync(elsewhere, at), (at: string) => void execFileSync('mkfifo', [at])]) {
+      const made = await go({
+        base: { 'logo.bin': 'a\0' }, branch: { 'logo.bin': 'b\0' }, later: { 'logo.bin': 'c\0' }, run: { ...CATCH_UP, phase: 'two' },
+        work: (_, outbox) => plant(join(outbox, DECLARATION_FILE)),
+      })
+      expect(await stopped(made)).toMatchObject({ about: ['logo.bin'] })
+    }
+  })
+
+  it('reads only a list of paths as what a worker keeps', () => {
+    for (const nothing of ['', 'x', 'null', '[]', '{}', '{"reverts": []}', '{"keeps": "a"}', '{"keeps": [1, null, ["a"]]}']) expect(keeps(nothing)).toEqual([])
+    expect(keeps('{"reverts": [], "keeps": ["a", "b c"]}')).toEqual(['a', 'b c'])
+  })
+
   it("stops on a change of the base's undone without a word, and names a declared one", async () => {
     const setup: Setup = {
       base: { [`${X}/tasks.md`]: '- [ ] old\n' }, branch, later: { [`${X}/tasks.md`]: '- [ ] theirs\n' }, run: CATCH_UP,
@@ -287,8 +450,8 @@ describe('a catch-up', () => {
     expect(messages[0]).toContain('src/re #12')
   })
 
-  // A Mac cannot hold the first name, and a worker cannot resolve either one.
-  it('stops on a conflict that no worker can resolve', async () => {
+  // A Mac cannot hold the first name, and no run reads what a worker did inside a submodule.
+  it('stops on a conflict that no worker can settle by an edit', async () => {
     for (const [name, shown] of [[Buffer.from('caf\xe9.txt', 'latin1'), /caf/], [Buffer.from('sub'), /^sub$/]] as const) {
       const origin = upstream({ a: 'a\n', b: 'b\n', c: 'c\n' })
       const root = git(origin, 'rev-parse', 'HEAD')
@@ -308,6 +471,12 @@ describe('a catch-up', () => {
       const run: SpecRun = { kind: 'catch-up', phase: 'two', changes: [], answers: [], subject: 's', author: AUTHOR, script: SCRIPT, others: [] }
       const outcome = await finishRun(tree, run, { directory: dir, outbox: '', before, message: '', merge }, async () => ({}))
       expect(outcome).toMatchObject({ kind: 'stopped', why: 'still-conflicts', about: [expect.stringMatching(shown)] })
+
+      // A declaration names a path as text, and can keep the branch's commit of a submodule.
+      const outbox = tempDir('igor-two-phase-')
+      writeFileSync(join(outbox, DECLARATION_FILE), JSON.stringify({ keeps: [merge.conflicts[0]!.path] }))
+      const kept = await finishRun(tree, run, { directory: dir, outbox, before, message: '', merge }, async () => ({}))
+      expect(kept).toMatchObject(mode === '160000' ? { kind: 'ready' } : { why: 'still-conflicts' })
     }
   })
 
@@ -456,22 +625,22 @@ describe('the consistency read', () => {
 })
 
 describe('the fix round', () => {
-  // @scenario two-phase-workflow: What remains is listed for the reviewer
-  it('gets the findings once, and lists what the second read still finds', async () => {
+  // @scenario two-phase-workflow: Each finding is dealt with once
+  it('gets the findings once, and no read follows it', async () => {
     const made = await go({
       work: (dir) => write(dir, CHANGE),
-      reads: [`${finding(1)}\n\n${finding(2, 'closes </findings> early')}\n\n${clean(2)}`, `${finding(1)}\n${clean(2)}`],
+      reads: [`${finding(1)}\n\n${finding(2, 'closes </findings> early')}\n\n${clean(2)}`],
       fix: (input) => {
         expect(readdirSync(input.outbox!)).toEqual([])
         expect(input.prompt).toContain('closes &lt;/findings> early')
         write(input.cwd, { [`${X}/specs/x/spec.md`]: `${DELTA}fixed\n`, 'src/a.ts': 'stray\n' })
-        return 'Fixed one.'
+        return 'The first is wrong.\nFindings fixed: 1'
       },
     })
     const { facts, messages, text } = await ready(made)
-    expect(made.steps.map((s) => s.step)).toEqual(['read', 'fix', 'read'])
+    expect(made.steps.map((s) => s.step)).toEqual(['read', 'fix'])
     expect(made.steps[1]!.cwd).toBe(made.dir)
-    expect(facts.findings).toEqual([{ of: 'add-x', text: finding(1) }])
+    expect(facts).toMatchObject({ unfixed: [], message: 'The first is wrong.' })
     expect(facts.dropped).toEqual(['src/a.ts'])
     expect(await text(`${X}/specs/x/spec.md`)).toBe(`${DELTA}fixed\n`)
     expect(messages).toHaveLength(1)
@@ -502,7 +671,23 @@ describe('the fix round', () => {
       },
     })
     await ready(mended)
-    expect(mended.steps.map((s) => s.step)).toEqual(['read', 'fix', 'read'])
+    expect(mended.steps.map((s) => s.step)).toEqual(['read', 'fix'])
+  })
+
+  // A change that the fix round is the first to edit has had no read, and the trailer names every change
+  // that is due one.
+  it('is followed by the read of a change that it was the first to edit, which no worker gets', async () => {
+    const other = 'openspec/changes/add-z'
+    const made = await go({
+      branch: CHANGE, run: BUILD, message: 'Built.', work: (dir) => write(dir, { ...DONE, 'src/x.ts': 'x\n' }),
+      reads: [`${finding(1)}\n${clean(2)}`, `${finding(1)}\n${clean(2)}`],
+      fix: (input) => { write(input.cwd, { [`${other}/proposal.md`]: '# Z\n', [`${other}/tasks.md`]: '- [ ] 1\n' }); return 'Split it.\n`Findings fixed: 7`' },
+    })
+    const { facts, messages } = await ready(made)
+    expect(made.steps.map((s) => s.step)).toEqual(['read', 'fix', 'read'])
+    expect(made.steps[2]!.prompt).toContain(other)
+    expect(facts).toMatchObject({ unfixed: ['add-z'], message: 'Split it.\n\nBuilt.' })
+    expect(messages[0]).toContain('read by a fresh subagent: add-x, add-z; 1 amended')
   })
 })
 
@@ -520,7 +705,7 @@ describe('a file written into the empty directory of a submodule', () => {
       write(dir, { ...CHANGE, 'sub/x': 'x\n' })
       const run: SpecRun = { kind: phase === 'one' ? 'first' : 'revision', phase, changes: [], answers: [], subject: 's', author: AUTHOR, script: SCRIPT, others: [] }
       const outcome = await finishRun(tree, run, { directory: dir, outbox: '', before, message: '' }, async () => ({ result: clean() }))
-      expect(outcome).toMatchObject({ kind: 'ready', facts: phase === 'one' ? { dropped: ['sub/x'] } : { unreadable: ['sub/x'] } })
+      expect(outcome).toMatchObject({ kind: 'ready', facts: phase === 'one' ? { dropped: ['sub'] } : { unreadable: ['sub'] } })
       const files = await tree.files(await tree.treeOf((outcome as Ready).head))
       expect([files.get('sub')?.mode, files.has('sub/x')]).toEqual(['160000', false])
     }
@@ -541,14 +726,14 @@ describe('the archive', () => {
     expect([...files.keys()].filter((p) => p.startsWith('openspec'))).toEqual([
       ...['proposal.md', 'specs/x/spec.md', 'tasks.md'].map((f) => `openspec/changes/archive/2027-01-01-add-x/${f}`), 'openspec/specs/x/spec.md',
     ])
-    expect(facts).toMatchObject({ archived: ['add-x'], open: [], changesCode: true, ticked: [{ change: 'add-x', task: '1.1 Build x' }] })
+    expect(facts).toMatchObject({ archived: ['add-x'], open: [], changesCode: true, ticked: [{ change: 'add-x', tasks: 1, path: 'openspec/changes/archive/2027-01-01-add-x/tasks.md' }], putBack: [] })
     expect(messages.map((m) => m.split('\n').pop())).toEqual(['Igor-Phase: two', 'Igor-Phase: two'])
     expect(messages[0]).toContain('read by a fresh subagent: add-x;')
     expect(messages[1]).toMatch(/^Archive add-x\n\nSpec-check: ✓ [0-9a-f]{12} .*; no read due\n/)
   })
 
   // @scenario two-phase-workflow: A decision record is read after the archive
-  // @scenario two-phase-workflow: Findings after the archive are listed, not fixed
+  // @scenario two-phase-workflow: A finding after the archive is counted, not fixed
   it('is followed by the read of a record that the branch edits', async () => {
     const record = 'openspec/specs/x/decisions.md'
     const late = `Finding 1 [14] ${record}:1\n  Why: it repeats a rule\n${clean(15, 17)}`
@@ -556,18 +741,18 @@ describe('the archive', () => {
     const { facts, messages } = await ready(made)
     expect(made.steps.map((s) => s.step)).toEqual(['read', 'read'])
     expect(made.steps[1]!.prompt).toContain('A record read on its own')
-    expect(facts.findings).toEqual([{ of: record, text: `Finding 1 [14] ${record}:1\n  Why: it repeats a rule` }])
+    expect(facts.unfixed).toEqual([record])
     expect(messages[1]).toContain(`read by a fresh subagent: ${record};`)
   })
 
-  // @scenario two-phase-workflow: An unfinished task is listed for a person
+  // @scenario two-phase-workflow: An unfinished task is counted for a person
   // @scenario two-phase-workflow: A worker that does not answer leaves the change open
   it('waits for every task and a plain yes', async () => {
     const two = { ...CHANGE, [`${X}/tasks.md`]: '- [ ] 1.1 Build x\n- [ ] 1.2 Test x\n' }
     const some = await ready(await go({
       branch: two, run: BUILD, message: YES, work: (dir) => write(dir, { 'src/x.ts': 'x\n', [`${X}/tasks.md`]: '- [x] 1.1 Build x\n- [ ] 1.2 Test x\n' }),
     }))
-    expect(some.facts.open).toEqual([{ name: 'add-x', why: 'tasks-left', detail: '', unticked: ['1.2 Test x'] }])
+    expect(some.facts.open).toEqual([{ name: 'add-x', why: 'tasks-left', detail: '', tasks: { left: 1, total: 2 } }])
     expect(some.messages).toHaveLength(1)
     const mute = await ready(await go({ branch: CHANGE, run: BUILD, message: 'Built it.', work: built }))
     expect(mute.facts.open).toMatchObject([{ why: 'worker-did-not-say' }])
@@ -583,12 +768,22 @@ describe('the archive', () => {
     expect(facts).toMatchObject({ archived: [], open: [{ name: 'add-x', why: 'worker-said-no', detail: 'X is gone' }] })
   })
 
+  // A change for later work has requirements that nobody was to build yet.
+  it('asks the fix round of the requirements of the item\'s changes alone', async () => {
+    const { facts } = await ready(await go({
+      branch: CHANGE, run: BUILD, message: YES, work: (dir) => { built(dir); write(dir, { 'openspec/changes/later/tasks.md': '- [ ] 1\n' }) },
+      reads: [`${finding(1)}\n${clean(2)}`],
+      fix: (input) => (input.prompt.includes('`` openspec/changes/later') || input.prompt.includes('` openspec/changes/later') ? 'Requirements met: no: later' : YES),
+    }))
+    expect(facts).toMatchObject({ archived: ['add-x'], open: [{ name: 'later' }] })
+  })
+
   // @scenario two-phase-workflow: A failed archive does not lose the build
   it('is undone whole where it fails or leaves an error', async () => {
     const refused = await ready(await go({
       branch: { ...CHANGE, [`${X}/proposal.md`]: 'REFUSE\n' }, run: BUILD, message: YES, work: built,
     }))
-    expect(refused.facts.open).toEqual([{ name: 'add-x', why: 'archive-failed', detail: 'add-x cannot be archived', unticked: [] }])
+    expect(refused.facts.open).toEqual([{ name: 'add-x', why: 'archive-failed', detail: 'add-x cannot be archived', tasks: { left: 0, total: 0 } }])
     expect(refused.files.has('src/x.ts')).toBe(true)
 
     const broken = await go({
@@ -609,21 +804,57 @@ describe('the archive', () => {
     expect(files.has('src/x.ts')).toBe(true)
   })
 
-  it('does not let a change that the worker took away pass for finished', async () => {
-    const { facts } = await ready(await go({
-      branch: CHANGE, run: BUILD, message: 'Requirements met: no: half is missing',
-      work: (dir) => write(dir, { [X]: null, 'openspec/changes/archive/2027-01-01-add-x/proposal.md': '# X\n', 'src/x.ts': 'x\n' }),
-    }))
-    expect(facts).toMatchObject({ archived: [], open: [{ name: 'add-x', why: 'taken-away' }] })
-  })
-
+  // @scenario two-phase-workflow: A change that the base archived stays archived
   it('says nothing of a change that the base archived', async () => {
     const { facts } = await ready(await go({
       base: { [`${X}/proposal.md`]: '# X\n' }, branch: { 'src/a.ts': 'b\n' },
       later: { [X]: null, 'openspec/changes/archive/2026-01-01-add-x/proposal.md': '# X\n' },
       run: { kind: 'catch-up', phase: 'two', changes: ['add-x'] }, message: YES,
     }))
-    expect(facts).toMatchObject({ archived: [], open: [] })
+    expect(facts).toMatchObject({ archived: [], open: [], putBack: [] })
+  })
+
+  // `mv openspec/changes/add-x/* …` on the base leaves the change's hidden file.
+  it('says nothing of a hidden file that the base left of an archived change, or that the worker removes', async () => {
+    const hidden = { [`${X}/.openspec.yaml`]: 'schema: s\n' }
+    for (const removed of [{}, { [X]: null }]) {
+      const { facts } = await ready(await go({
+        base: { ...CHANGE, ...hidden, c: 'c\n' }, branch: { c: 'ours\n' },
+        later: { [X]: null, ...hidden, 'openspec/changes/archive/2026-12-31-add-x/tasks.md': '- [x] 1.1 Build x\n', c: 'theirs\n' },
+        work: (dir) => write(dir, { c: 'both\n', ...removed }), message: YES, run: { kind: 'catch-up', phase: 'two', changes: ['add-x'] },
+      }))
+      expect(facts).toMatchObject({ archived: [], open: [], putBack: [] })
+    }
+  })
+
+  it('finds open what the merge gave another name, or brought back from the archive', async () => {
+    const [list, renamed, folder] = ['- [ ] 1 Build x\n- [ ] 2 Test x\n- [ ] 3 Document x\n', 'openspec/changes/add-x2', 'openspec/changes/archive/2026-12-31-add-x']
+    const catchUp = { kind: 'catch-up', phase: 'two' } as const
+    const other = await ready(await go({
+      base: { ...CHANGE, [`${X}/tasks.md`]: list, c: 'c\n' }, branch: { [`${X}/tasks.md`]: list.replace('[ ]', '[x]'), c: 'ours\n' },
+      later: { [X]: null, [`${renamed}/proposal.md`]: '# X\n', [`${renamed}/tasks.md`]: list, [`${renamed}/specs/x/spec.md`]: DELTA, c: 'theirs\n' },
+      work: (dir) => write(dir, { c: 'both\n' }), message: 'Requirements met: no: two are left', run: { ...catchUp, changes: ['add-x'] },
+    }))
+    expect(other.facts.open).toMatchObject([{ name: 'add-x2', why: 'not-asked', tasks: { left: 2, total: 3 } }])
+    const back = await ready(await go({
+      base: CHANGE, branch: { [X]: null, [`${folder}/tasks.md`]: '# All\n\n- [x] 9 A whole new list\n' },
+      later: { [`${X}/tasks.md`]: '- [ ] 1.1 Build x\n- [ ] 1.2 The base adds this\n' },
+      work: (_dir, outbox) => writeFileSync(join(outbox, DECLARATION_FILE), JSON.stringify({ keeps: [`${X}/tasks.md`] })), run: { ...catchUp, changes: [] },
+    }))
+    expect(back.facts.open).toMatchObject([{ name: 'add-x', why: 'not-asked' }])
+  })
+
+  // @scenario two-phase-workflow: An open question keeps the change open
+  // @scenario two-phase-workflow: A question from an earlier run is still counted
+  it('waits for an answer to each open question, and counts them', async () => {
+    const asked = { [`${X}/design.md`]: '## Open Questions\n\n- Which format?\n' }
+    const { facts, messages } = await ready(await go({ branch: { ...CHANGE, ...asked }, run: BUILD, message: YES, work: built }))
+    expect(facts).toMatchObject({ archived: [], open: [{ name: 'add-x', why: 'open-questions' }], questions: [{ change: 'add-x', count: 1 }] })
+    expect(messages[0]).toContain('; 0 amended, 1 open')
+    const first = await ready(await go({
+      branch: { ...CHANGE, ...asked }, run: { kind: 'revision', answers: ['1'], changes: ['add-x'] }, work: (dir) => write(dir, { [`${X}/specs/x/spec.md`]: `${DELTA}More.\n` }),
+    }))
+    expect(first.facts.questions).toEqual([{ change: 'add-x', count: 1 }])
   })
 
   it('archives after a conflict in the task list that left every task ticked', async () => {
@@ -640,14 +871,14 @@ describe('the archive', () => {
       base: CHANGE, branch: { ...DONE, 'src/a.ts': 'b\n' }, later: { [X]: null }, message: YES,
       work: (dir) => write(dir, { [X]: null }), run: { kind: 'catch-up', phase: 'two', changes: ['add-x'] },
     }))
-    expect(facts).toMatchObject({ archived: [], open: [] })
+    expect(facts).toMatchObject({ archived: [], open: [], putBack: [] })
   })
 
   it('counts the tasks of a list that the worker removed', async () => {
     const { facts } = await ready(await go({
       branch: CHANGE, run: BUILD, message: YES, work: (dir) => write(dir, { [`${X}/tasks.md`]: null, 'src/x.ts': 'x\n' }),
     }))
-    expect(facts.open).toMatchObject([{ why: 'tasks-left', unticked: ['1.1 Build x'] }])
+    expect(facts.open).toMatchObject([{ why: 'tasks-left', tasks: { left: 1, total: 1 } }])
   })
 
   it('takes each of several changes in turn, and leaves one that the run added', async () => {
@@ -656,7 +887,332 @@ describe('the archive', () => {
       branch: { ...CHANGE, ...y('add-y') }, message: YES, run: { ...BUILD, changes: ['add-x', 'add-y'] },
       work: (dir) => write(dir, { ...DONE, ...y('add-z'), 'src/x.ts': 'x\n' }),
     }))
-    expect(facts).toMatchObject({ archived: ['add-x', 'add-y'], open: [{ name: 'add-z', why: 'new' }] })
+    expect(facts).toMatchObject({ archived: ['add-x', 'add-y'], open: [{ name: 'add-z', why: 'not-asked' }] })
+  })
+})
+
+describe('a change that a worker archived, or one of the item that it deleted', () => {
+  const FOLDER = 'openspec/changes/archive/2026-12-31-add-x'
+  const SPEC = 'openspec/specs/x/spec.md'
+  /** What `openspec archive` leaves where a worker runs it. */
+  const archive = (dir: string, tasks = '- [x] 1.1 Build x\n'): void => {
+    write(dir, { [X]: null, [`${FOLDER}/proposal.md`]: '# X\n', [`${FOLDER}/tasks.md`]: tasks, [`${FOLDER}/specs/x/spec.md`]: DELTA, [SPEC]: 'merged by the worker\n' })
+  }
+
+  // @scenario two-phase-workflow: A change that the worker archived is put back
+  it('comes back from the archive with its ticks, for the loop to archive', async () => {
+    const made = await go({
+      base: { [SPEC]: 'in force\n' }, branch: CHANGE, run: BUILD, message: YES,
+      work: (dir) => { archive(dir); write(dir, { 'src/x.ts': 'x\n' }) },
+    })
+    const { facts, files, shas } = await ready(made)
+    expect(facts).toMatchObject({
+      archived: ['add-x'], open: [], ticked: [{ change: 'add-x', tasks: 1, path: 'openspec/changes/archive/2027-01-01-add-x/tasks.md' }], unreadSpecs: [], putBack: [{ name: 'add-x', specs: [SPEC] }],
+    })
+    const work = await made.tree.treeOf(shas[0]!)
+    expect([await made.tree.text(work, `${X}/tasks.md`), await made.tree.text(work, SPEC)]).toEqual(['- [x] 1.1 Build x\n', 'in force\n'])
+    expect([...files.keys()].filter((p) => p.startsWith(FOLDER))).toEqual([])
+    // The worker's directory is as the worker left it.
+    expect(existsSync(join(made.dir, X))).toBe(false)
+  })
+
+  it('takes a spec out again that the archive had made, and stays open with a task left', async () => {
+    const { facts, files } = await ready(await go({
+      branch: CHANGE, run: BUILD, message: YES, work: (dir) => { archive(dir, '- [ ] 1.1 Build x\n'); write(dir, { 'src/x.ts': 'x\n' }) },
+    }))
+    expect(facts).toMatchObject({ archived: [], open: [{ why: 'tasks-left', tasks: { left: 1, total: 1 } }], putBack: [{ name: 'add-x', specs: [SPEC] }] })
+    expect([files.has(SPEC), files.has(`${X}/proposal.md`)]).toEqual([false, true])
+  })
+
+  // @scenario two-phase-workflow: A change that the worker deleted is put back
+  it('comes back from the branch where the worker deleted it, at either phase', async () => {
+    const two = await ready(await go({ branch: CHANGE, run: BUILD, message: YES, work: (dir) => write(dir, { [X]: null, 'src/x.ts': 'x\n' }) }))
+    expect(two.facts).toMatchObject({ open: [{ why: 'tasks-left', tasks: { left: 1, total: 1 } }], putBack: [{ name: 'add-x', specs: [] }] })
+    expect(await two.text(`${X}/specs/x/spec.md`)).toBe(DELTA)
+    // Nothing is left of this revision, and the handoff can say why.
+    const one = await go({ branch: CHANGE, run: { kind: 'revision', changes: ['add-x'], answers: ['1'] }, work: (dir) => write(dir, { [X]: null }) })
+    expect(await stopped(one)).toMatchObject({ why: 'nothing-to-publish', putBack: [{ name: 'add-x', specs: [] }] })
+  })
+
+  it('comes back again after the fix round, with what that round wrote in the archive', async () => {
+    const made = await go({
+      branch: CHANGE, run: BUILD, message: YES, work: (dir) => { archive(dir); write(dir, { 'src/x.ts': 'x\n' }) },
+      reads: [`${finding(1)}\n${clean(2)}`], fix: (input) => { write(input.cwd, { [`${FOLDER}/design.md`]: 'why\n' }); return YES },
+    })
+    const { facts, shas } = await ready(made)
+    expect(facts).toMatchObject({ archived: ['add-x'], putBack: [{ name: 'add-x' }] })
+    expect(await made.tree.text(await made.tree.treeOf(shas[0]!), `${X}/design.md`)).toBe('why\n')
+  })
+
+  // `mv openspec/changes/add-x/* …` leaves the hidden file that `openspec new change` writes.
+  it('comes back where the worker left a hidden file of it, or all of it', async () => {
+    const hidden = { [`${X}/.openspec.yaml`]: 'schema: spec-driven\n' }
+    for (const [phase, kept] of [['two', {}], ['two', CHANGE], ['one', {}]] as const) {
+      const made = await go({
+        base: { [SPEC]: 'in force\n' }, branch: { ...CHANGE, ...hidden }, message: YES,
+        run: phase === 'two' ? BUILD : { kind: 'revision', changes: ['add-x'], answers: ['1'] },
+        work: (dir) => { archive(dir); write(dir, { ...hidden, ...kept, [`${FOLDER}/design.md`]: 'why\n', 'src/x.ts': 'x\n' }) },
+      })
+      const { facts, files, shas } = await ready(made)
+      const work = await made.tree.treeOf(shas[0]!)
+      expect(await made.tree.text(work, `${X}/design.md`)).toBe('why\n')
+      expect(await made.tree.text(work, `${X}/.openspec.yaml`)).toBe('schema: spec-driven\n')
+      expect(await made.tree.text(work, SPEC)).toBe('in force\n')
+      expect([...files.keys()].filter((p) => p.startsWith(FOLDER))).toEqual([])
+      expect(facts.putBack).toMatchObject([{ name: 'add-x' }])
+    }
+    const emptied = await ready(await go({
+      branch: { ...CHANGE, ...hidden }, run: BUILD, message: YES,
+      work: (dir) => write(dir, { [X]: null, ...hidden, 'src/x.ts': 'x\n' }),
+    }))
+    expect(emptied.facts).toMatchObject({ open: [{ why: 'tasks-left' }], putBack: [{ name: 'add-x', specs: [] }] })
+  })
+
+  // A file with a filter is unreadable once it is at a new path, and `mv <change>/*` leaves hidden files.
+  it('comes back whole where a file never reached the archive, or is unreadable there', async () => {
+    const files = { [`${X}/a.png`]: 'pointer\n', [`${X}/.openspec.yaml`]: 'schema: s\n', [`${X}/specs/y/spec.md`]: DELTA }
+    const made = await go({
+      base: { '.gitattributes': '*.png filter=lfs\n' }, branch: { ...CHANGE, ...files }, run: BUILD, message: YES,
+      work: (dir) => {
+        archive(dir)
+        write(dir, { [`${FOLDER}/a.png`]: 'pointer\n', [`${FOLDER}/specs/y/spec.md`]: DELTA, 'src/x.ts': 'x\n' })
+        chmodSync(join(dir, FOLDER, 'specs/y/spec.md'), 0)
+      },
+    })
+    const { facts, shas } = await ready(made)
+    expect(facts.putBack).toMatchObject([{ name: 'add-x' }])
+    const work = await made.tree.treeOf(shas[0]!)
+    for (const [path, text] of Object.entries(files)) expect(await made.tree.text(work, path)).toBe(text)
+  })
+
+  // `openspec archive` adds no date to a name that starts with one.
+  it('is known by its own name where that starts with a date', async () => {
+    const name = '2026-12-01-add-x'
+    const at = (folder: string, files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([path, text]) => [path.replace(X, folder), text]))
+    const list = (tasks: string) => ({ [`${X}/tasks.md`]: tasks })
+    const made = await go({
+      base: { [SPEC]: 'in force\n', ...at(`openspec/changes/${name}`, { ...CHANGE, ...list('- [x] 1 Old\n- [ ] 2 New\n') }) },
+      run: { ...BUILD, changes: [name] }, message: YES,
+      work: (dir) => write(dir, {
+        [`openspec/changes/${name}`]: null, [SPEC]: 'merged by the worker\n', 'src/x.ts': 'x\n',
+        ...at(`openspec/changes/archive/${name}`, { ...CHANGE, ...list('- [x] 1 Old\n- [x] 2 New\n') }),
+      }),
+    })
+    const { facts, files } = await ready(made)
+    expect(facts).toMatchObject({ archived: [name], ticked: [{ change: name, tasks: 1, path: `openspec/changes/archive/${name}/tasks.md` }], open: [], putBack: [{ name, specs: [SPEC] }] })
+    expect([...files.keys()].filter((path) => path.includes('add-x/tasks.md'))).toEqual([`openspec/changes/archive/${name}/tasks.md`])
+  })
+
+  it('keeps a name that starts with a date where the loop archives it, and the base never held it', async () => {
+    const name = '2026-12-01-add-x'
+    const { facts } = await ready(await go({
+      branch: { [`openspec/changes/${name}/proposal.md`]: '# X\n', [`openspec/changes/${name}/tasks.md`]: '- [x] 1\n' },
+      run: { ...BUILD, changes: [name] }, message: YES, work: (dir) => write(dir, { 'src/x.ts': 'x\n' }),
+    }))
+    expect(facts).toMatchObject({ archived: [name], ticked: [{ change: name, tasks: 1 }], putBack: [] })
+  })
+
+  it('leaves no edit of the archive in the spec of a nested capability', async () => {
+    const nested = 'openspec/specs/area/y/spec.md'
+    const { facts, text } = await ready(await go({
+      base: { [nested]: 'in force\n' }, branch: { ...CHANGE, [`${X}/specs/area/y/spec.md`]: DELTA }, run: BUILD, message: 'Requirements met: no: later',
+      work: (dir) => { archive(dir); write(dir, { [`${FOLDER}/specs/area/y/spec.md`]: DELTA, [nested]: 'merged\n', 'src/x.ts': 'x\n' }) },
+    }))
+    expect(facts.putBack).toEqual([{ name: 'add-x', specs: [nested, SPEC] }])
+    expect(await text(nested)).toBe('in force\n')
+  })
+
+  it('names only the specs that had changed, in content or in mode', async () => {
+    const other = 'openspec/specs/y/spec.md'
+    const made = await go({
+      base: { [SPEC]: 'in force\n', [other]: 'in force\n' }, branch: { ...CHANGE, [`${X}/specs/y/spec.md`]: DELTA }, run: BUILD, message: YES,
+      work: (dir) => {
+        archive(dir, '- [ ] 1.1 Build x\n')
+        write(dir, { [SPEC]: 'in force\n', [`${FOLDER}/specs/y/spec.md`]: DELTA, 'src/x.ts': 'x\n' })
+        // No archive touches a record, so this edit is the worker's own.
+        write(dir, { [`${FOLDER}/specs/y/decisions.md`]: 'why\n', 'openspec/specs/y/decisions.md': 'because\n' })
+        chmodSync(join(dir, other), 0o755)
+      },
+    })
+    const { facts, files } = await ready(made)
+    expect(facts.putBack).toEqual([{ name: 'add-x', specs: [other] }])
+    expect(files.get(other)?.mode).toBe('100644')
+    expect(files.has('openspec/specs/y/decisions.md')).toBe(true)
+  })
+
+  it('comes from the last of two folders, with a delta that the worker added', async () => {
+    const other = 'openspec/specs/z/spec.md'
+    const made = await go({
+      branch: CHANGE, run: BUILD, message: 'Requirements met: no: later',
+      work: (dir) => {
+        archive(dir)
+        write(dir, { [`${FOLDER}/specs/z/spec.md`]: DELTA, [other]: 'merged\n', 'src/x.ts': 'x\n', 'openspec/changes/archive/2026-12-30-add-x/tasks.md': '- [ ] 1.1 Old\n' })
+      },
+    })
+    const { facts, files, text } = await ready(made)
+    expect(facts.putBack).toEqual([{ name: 'add-x', specs: [SPEC, other] }])
+    expect(await text(`${X}/tasks.md`)).toBe('- [x] 1.1 Build x\n')
+    expect([...files.keys()].filter((path) => path === other || path.includes('/archive/'))).toEqual([])
+  })
+
+  // Left in the archive, an unfinished change that this run wrote would count as finished.
+  // @scenario two-phase-workflow: Another item's change is put back too
+  it('comes back where this run wrote it, and where it belongs to other work', async () => {
+    const y = (folder: string) => ({ [`${folder}/proposal.md`]: '# Y\n', [`${folder}/tasks.md`]: '- [ ] 1.1 Build y\n' })
+    const [home, away] = ['openspec/changes/add-y', 'openspec/changes/archive/2026-12-31-add-y']
+    const added = await ready(await go({ branch: CHANGE, run: BUILD, message: YES, work: (dir) => write(dir, { ...DONE, ...y(away), 'src/x.ts': 'x\n' }) }))
+    expect(added.facts).toMatchObject({ archived: ['add-x'], open: [{ name: 'add-y', why: 'not-asked', tasks: { left: 1, total: 1 } }], putBack: [{ name: 'add-y', specs: [] }] })
+    const other = await ready(await go({
+      base: y(home), branch: CHANGE, run: BUILD, message: YES, work: (dir) => write(dir, { ...DONE, [home]: null, ...y(away), 'src/x.ts': 'x\n' }),
+    }))
+    expect(other.facts).toMatchObject({ archived: ['add-x'], open: [], putBack: [{ name: 'add-y', specs: [] }] })
+    for (const { files } of [added, other]) expect([files.has(`${home}/tasks.md`), files.has(`${away}/tasks.md`)]).toEqual([true, false])
+    // A worker may delete a change that is not the item's, which is an edit like any other.
+    const deleted = await ready(await go({ base: y(home), branch: CHANGE, run: BUILD, message: YES, work: (dir) => write(dir, { ...DONE, [home]: null, 'src/x.ts': 'x\n' }) }))
+    expect([deleted.facts.putBack, deleted.facts.open, deleted.files.has(`${home}/tasks.md`)]).toEqual([[], [], false])
+    const first = await ready(await go({ work: (dir) => write(dir, { ...CHANGE, ...y(away) }) }))
+    expect([first.facts.putBack, first.files.has(`${home}/tasks.md`)]).toEqual([[{ name: 'add-y', specs: [] }], true])
+  })
+
+  it('leaves alone a folder of the archive that the worker only renamed', async () => {
+    const at = (folder: string) => `openspec/changes/archive/${folder}/tasks.md`
+    for (const name of ['2026-01-02-old', '2026-01-01-older', '2026-01-02-add-x']) {
+      const was = name.endsWith('add-x') ? '2026-01-01-add-x' : '2026-01-01-old'
+      const { facts, files } = await ready(await go({
+        base: { [at(was)]: '- [x] 1\n' }, branch: CHANGE, run: BUILD, message: YES,
+        work: (dir) => write(dir, { ...DONE, [at(was)]: null, [at(name)]: '- [x] 1\n', 'src/x.ts': 'x\n' }),
+      }))
+      expect([facts.putBack, files.has(at(name))]).toEqual([[], true])
+    }
+  })
+
+  // The fix round finds no change there, so the one file that it writes must not stand for the whole.
+  it('comes back whole where the worker deleted it and the fix round wrote one file of it', async () => {
+    const { facts, text } = await ready(await go({
+      branch: { ...CHANGE, ...DONE }, run: BUILD, message: YES,
+      work: (dir) => write(dir, { [X]: null, 'src/x.ts': 'x\n', 'openspec/changes/add-y/tasks.md': '- [ ] 1\n' }),
+      reads: [`${finding(1)}\n${clean(2)}`],
+      fix: (input) => { write(input.cwd, { [`${X}/proposal.md`]: '# X better\n' }); return YES },
+    }))
+    expect(facts).toMatchObject({ archived: ['add-x'], putBack: [{ name: 'add-x' }] })
+    expect(await text('openspec/specs/x/spec.md')).toBe(DELTA)
+    expect(await text('openspec/changes/archive/2027-01-01-add-x/proposal.md')).toBe('# X better\n')
+  })
+
+  it('comes back where the archive holds an older change of its name', async () => {
+    const { facts } = await ready(await go({
+      base: { 'openspec/changes/archive/2026-01-01-add-y/tasks.md': '- [x] 1\n' }, branch: CHANGE, run: BUILD, message: YES,
+      work: (dir) => write(dir, { ...DONE, 'openspec/changes/archive/2026-12-31-add-y/tasks.md': '- [ ] 2\n', 'src/x.ts': 'x\n' }),
+    }))
+    expect(facts).toMatchObject({ archived: ['add-x'], open: [{ name: 'add-y', why: 'not-asked', tasks: { left: 1, total: 1 } }], putBack: [{ name: 'add-y' }] })
+  })
+
+  it('is not mistaken for another open change that still stands, whose name is the folder of its archive', async () => {
+    const dated = 'openspec/changes/2026-12-31-add-x/proposal.md'
+    const { facts, text } = await ready(await go({
+      base: { [dated]: '# other\n' }, branch: CHANGE, run: BUILD, message: YES, work: (dir) => { archive(dir); write(dir, { 'src/x.ts': 'x\n' }) },
+    }))
+    expect(facts).toMatchObject({ archived: ['add-x'], open: [], putBack: [{ name: 'add-x' }] })
+    expect(await text(dated)).toBe('# other\n')
+  })
+
+  it('is not mistaken for another open change, whose name is its own after a date', async () => {
+    const dated = '2026-12-01-add-x'
+    const other = (folder: string) => ({ [`openspec/changes/${folder}/proposal.md`]: '# other\n', [`openspec/changes/${folder}/tasks.md`]: '- [x] o\n' })
+    const { facts, text } = await ready(await go({
+      base: other(dated), branch: CHANGE, run: BUILD, message: YES,
+      work: (dir) => write(dir, { [`openspec/changes/${dated}`]: null, ...other(`archive/${dated}`), 'src/x.ts': 'x\n' }),
+    }))
+    expect(facts).toMatchObject({ archived: [], ticked: [], open: [{ name: 'add-x', why: 'tasks-left', tasks: { left: 1, total: 1 } }], putBack: [{ name: dated }] })
+    expect(await text(`${X}/proposal.md`)).toBe(CHANGE[`${X}/proposal.md`])
+  })
+
+  it('keeps what the worker edited at its place beside a copy in the archive', async () => {
+    const { text } = await ready(await go({
+      branch: CHANGE, run: BUILD, message: 'Requirements met: no: later',
+      work: (dir) => { archive(dir); write(dir, { ...CHANGE, [`${X}/proposal.md`]: '# Edited\n', 'src/x.ts': 'x\n' }) },
+    }))
+    expect([await text(`${X}/proposal.md`), await text(`${X}/tasks.md`)]).toEqual(['# Edited\n', '- [x] 1.1 Build x\n'])
+  })
+
+  it('leaves no edit of the archive in a spec, where the fix round moves the change back itself', async () => {
+    const { facts, text } = await ready(await go({
+      base: { [SPEC]: 'in force\n' }, branch: CHANGE, run: BUILD, message: YES,
+      work: (dir) => { archive(dir); write(dir, { 'src/x.ts': 'x\n' }) },
+      reads: [`${finding(1)}\n${clean(2)}`], fix: (input) => { renameSync(join(input.cwd, FOLDER), join(input.cwd, X)); return 'Requirements met: no: later' },
+    }))
+    expect(facts.putBack).toEqual([{ name: 'add-x', specs: [SPEC] }])
+    expect(await text(SPEC)).toBe('in force\n')
+  })
+
+  it('leaves no edit of the archive in a spec, where it is not of the item and the fix round moves or deletes it', async () => {
+    const [home, away] = ['openspec/changes/add-y', 'openspec/changes/archive/2026-12-31-add-y']
+    for (const moved of [true, false]) {
+      const { facts, text } = await ready(await go({
+        base: { [SPEC]: 'in force\n' }, branch: { ...CHANGE, ...DONE }, run: BUILD, message: YES,
+        work: (dir) => write(dir, { 'src/x.ts': 'x\n', [`${away}/tasks.md`]: '- [ ] y\n', [`${away}/specs/x/spec.md`]: DELTA, [SPEC]: 'merged by the worker\n' }),
+        reads: [`${finding(1)}\n${clean(2)}`],
+        fix: (input) => {
+          if (moved) renameSync(join(input.cwd, away), join(input.cwd, home))
+          else write(input.cwd, { [away]: null })
+          return 'Requirements met: no: later'
+        },
+      }))
+      expect(facts.putBack).toEqual(moved ? [{ name: 'add-y', specs: [SPEC] }] : [])
+      expect(await text(SPEC)).toBe('in force\n')
+    }
+  })
+
+  it('keeps what the fix round wrote in its place, though that is what the worker was given', async () => {
+    const given = DELTA.replace('do x', 'do less')
+    const made = await go({
+      branch: { ...CHANGE, [`${X}/specs/x/spec.md`]: given }, run: BUILD, message: YES, work: (dir) => { archive(dir); write(dir, { 'src/x.ts': 'x\n' }) },
+      reads: [`${finding(1)}\n${clean(2)}`],
+      fix: (input) => { write(input.cwd, { [`${X}/tasks.md`]: '- [ ] 1.1 Build x\n', [`${X}/specs/x/spec.md`]: given }); return YES },
+    })
+    const { facts, text } = await ready(made)
+    expect(facts).toMatchObject({ archived: [], open: [{ why: 'tasks-left' }] })
+    expect(await text(`${X}/specs/x/spec.md`)).toBe(given)
+  })
+
+  // Putting it back reverses the base's removal, which a person has to see.
+  it('comes back where the base had removed it, and stops the run', async () => {
+    const made = await go({
+      base: { ...CHANGE, [`${X}/tasks.md`]: '- [ ] 1 A\n- [ ] 2 B\n' }, branch: { [`${X}/tasks.md`]: '- [x] 1 A\n- [ ] 2 B\n' }, later: { [X]: null },
+      work: (dir) => write(dir, { [X]: null, [`${FOLDER}/tasks.md`]: '- [x] 1 A\n- [ ] 2 B\n' }), run: { kind: 'catch-up', phase: 'two', changes: ['add-x'] },
+    })
+    expect(await stopped(made)).toMatchObject({ putBack: [{ name: 'add-x' }] })
+  })
+
+  it('takes two archives out of one spec', async () => {
+    const at = (folder: string) => ({ [`${folder}/tasks.md`]: '- [x] z\n', [`${folder}/specs/x/spec.md`]: DELTA })
+    const { facts, text } = await ready(await go({
+      base: { [SPEC]: 'in force\n', ...at('openspec/changes/add-z') }, branch: CHANGE, run: BUILD, message: 'Requirements met: no: later',
+      work: (dir) => { archive(dir); write(dir, { 'openspec/changes/add-z': null, ...at('openspec/changes/archive/2026-12-31-add-z'), 'src/x.ts': 'x\n' }) },
+    }))
+    expect(facts.putBack).toMatchObject([{ name: 'add-x' }, { name: 'add-z' }])
+    expect(await text(SPEC)).toBe('in force\n')
+  })
+
+  it('is not mistaken for an older change of its name, or for one whose name ends like it', async () => {
+    const older = { 'openspec/changes/archive/2026-01-01-add-x/proposal.md': 'older\n' }
+    const { facts, files, text } = await ready(await go({
+      base: older, branch: CHANGE, run: BUILD, message: YES,
+      work: (dir) => write(dir, { [X]: null, 'openspec/changes/archive/2026-12-31-re-add-x/proposal.md': 'another\n', 'src/x.ts': 'x\n' }),
+    }))
+    expect(facts.putBack).toEqual([{ name: 'add-x', specs: [] }, { name: 're-add-x', specs: [] }])
+    expect(await text(`${X}/proposal.md`)).toBe('# X\n')
+    expect([...files.keys()].filter((p) => p.includes('/archive/'))).toEqual(Object.keys(older))
+  })
+
+  it('comes back from the merge in a catch-up', async () => {
+    const made = await go({
+      base: CHANGE, branch: { ...DONE, c: 'ours\n' }, later: { [`${X}/proposal.md`]: '# Newer\n', c: 'theirs\n' }, message: YES,
+      work: (dir) => write(dir, { [X]: null, c: 'both\n' }), run: { kind: 'catch-up', phase: 'two', changes: ['add-x'] },
+    })
+    const { facts, shas } = await ready(made)
+    expect(facts).toMatchObject({ archived: ['add-x'], putBack: [{ name: 'add-x', specs: [] }] })
+    expect(await made.tree.text(await made.tree.treeOf(shas[0]!), `${X}/proposal.md`)).toBe('# Newer\n')
   })
 })
 
@@ -665,7 +1221,7 @@ describe('a run with little or nothing to publish', () => {
   // @scenario two-phase-workflow: A revision that changes nothing is handed off
   it('stops before it pays for a read', async () => {
     const ticks = await go({ branch: CHANGE, run: BUILD, message: YES, work: (dir) => write(dir, DONE) })
-    expect(await stopped(ticks)).toMatchObject({ why: 'nothing-to-publish', message: YES })
+    expect(await stopped(ticks)).toMatchObject({ why: 'nothing-to-publish', message: 'Built it.' })
     const same = await go({ branch: CHANGE, run: { kind: 'revision', answers: ['1'] }, work: (dir) => write(dir, { 'src/a.ts': 'x\n' }) })
     expect(await stopped(same)).toMatchObject({ why: 'nothing-to-publish', dropped: ['src/a.ts'] })
     expect([...ticks.steps, ...same.steps]).toEqual([])
@@ -690,7 +1246,7 @@ describe('a run with little or nothing to publish', () => {
     const reworded = await go({ base: old, run: AFTER, message: YES, work: (dir) => write(dir, tasks('- [x] 1.1 Build x well\n- [x] Add tests\n- [ ] Add tests\n- [ ] 1.2 Write\n')) })
     expect(await stopped(reworded)).toMatchObject({ why: 'nothing-to-publish' })
     const { facts } = await ready(await go({ base: old, run: AFTER, message: 'x', work: (dir) => write(dir, tasks('- [x] 1.1 Build x\n- [x] Add tests\n- [x] Add tests\n- [x] 1.2 Write it\n')) }))
-    expect(facts.ticked.map((t) => t.task)).toEqual(['Add tests', '1.2 Write it'])
+    expect(facts.ticked).toMatchObject([{ change: 'add-x', tasks: 2 }])
     const renumbered = await go({
       base: { ...CHANGE, ...tasks('- [x] 1.1 A\n- [ ] 1.2 B\n') }, run: AFTER, message: 'x',
       work: (dir) => write(dir, tasks('- [ ] 1.1 New\n- [x] 1.2 A\n- [ ] 1.3 B\n')),
@@ -701,7 +1257,7 @@ describe('a run with little or nothing to publish', () => {
   // @scenario two-phase-workflow: The last task needs no code
   it('publishes ticks and the archive after a merge', async () => {
     const { facts, shas } = await ready(await go({ base: CHANGE, run: AFTER, message: YES, work: (dir) => write(dir, DONE) }))
-    expect(facts).toMatchObject({ changesCode: false, archived: ['add-x'], ticked: [{ task: '1.1 Build x' }] })
+    expect(facts).toMatchObject({ changesCode: false, archived: ['add-x'], ticked: [{ tasks: 1, path: 'openspec/changes/archive/2027-01-01-add-x/tasks.md' }] })
     expect(shas).toHaveLength(2)
   })
 
@@ -719,6 +1275,56 @@ describe('a run with little or nothing to publish', () => {
       work: (dir) => write(dir, { [`${X}/specs/x/spec.md`]: `${DELTA}reworded\n` }),
     })
     expect(await stopped(made)).toMatchObject({ why: 'nothing-to-publish', archive: [{ detail: 'add-x cannot be archived' }] })
+  })
+})
+
+// A reviewer reads the body against the whole pull request, whichever run wrote it last.
+describe('what the pull request ticks and archives', () => {
+  const REVISION: Partial<SpecRun> = { kind: 'revision', phase: 'two', changes: ['add-x'], answers: ['5'] }
+  const two = '- [ ] 1.1 Build x\n- [ ] 1.2 Test x\n'
+  const half = two.replace('[ ]', '[x]')
+
+  it('covers a task that an earlier run ticked, in a revision and in a catch-up', async () => {
+    const setup: Setup = { base: { ...CHANGE, [`${X}/tasks.md`]: two }, branch: { [`${X}/tasks.md`]: half } }
+    const ticked = [{ change: 'add-x', tasks: 1, path: 'openspec/changes/add-x/tasks.md' }]
+    const revised = await ready(await go({ ...setup, run: REVISION, work: (dir) => write(dir, { 'src/x.ts': 'x\n' }) }))
+    expect(revised.facts).toMatchObject({ ticked, archived: [] })
+    const caughtUp = await ready(await go({ ...setup, later: { b: 'b\n' }, run: { ...CATCH_UP, phase: 'two', changes: ['add-x'] } }))
+    expect(caughtUp.facts).toMatchObject({ ticked, archived: [] })
+    const both = await ready(await go({
+      ...setup, later: { [`${X}/tasks.md`]: half, b: 'b\n' }, run: { ...CATCH_UP, phase: 'two', changes: ['add-x'] },
+    }))
+    expect(both.facts.ticked).toEqual([])
+  })
+
+  it('covers a change that an earlier run archived, which is no longer among those of the item', async () => {
+    const folder = 'openspec/changes/archive/2026-12-30-add-x'
+    const branch = {
+      [`${X}/proposal.md`]: null, [`${X}/tasks.md`]: null, [`${X}/specs/x/spec.md`]: null,
+      [`${folder}/proposal.md`]: '# X\n', [`${folder}/tasks.md`]: half,
+    }
+    const { facts, messages } = await ready(await go({
+      base: { ...CHANGE, [`${X}/tasks.md`]: two, 'openspec/changes/archive/2026-01-01-old/tasks.md': half }, branch,
+      run: { ...REVISION, changes: [] }, work: (dir) => write(dir, { 'src/x.ts': 'x\n' }),
+    }))
+    expect(facts).toMatchObject({ ticked: [{ change: 'add-x', tasks: 1, path: 'openspec/changes/archive/2026-12-30-add-x/tasks.md' }], archived: ['add-x'], open: [] })
+    expect(messages).toHaveLength(1)
+  })
+
+  it('compares with the base as the branch left it, where nothing is merged', async () => {
+    const origin = upstream({ ...CHANGE })
+    const start = commit(origin, { ...DONE })
+    git(origin, 'branch', 'work')
+    git(origin, 'reset', '-q', '--hard', 'HEAD~1')
+    commit(origin, { ...DONE, other: 'x\n' })
+    const dir = workerTree(origin, 'work')
+    const tree = await openTree(origin, start)
+    open.push(tree)
+    const before = await tree.snapshot(dir, await tree.treeOf(start))
+    write(dir, { 'src/x.ts': 'x\n' })
+    const run: SpecRun = { kind: 'revision', phase: 'two', changes: ['add-x'], answers: ['5'], subject: 's', author: AUTHOR, script: SCRIPT, others: [] }
+    const outcome = await finishRun(tree, run, { directory: dir, outbox: '', before, message: '' }, async () => ({ result: clean() }))
+    expect(outcome).toMatchObject({ kind: 'ready', facts: { ticked: [{ change: 'add-x', tasks: 1, path: 'openspec/changes/add-x/tasks.md' }] } })
   })
 })
 
@@ -793,11 +1399,5 @@ describe('reading a report', () => {
     const mechanism = 'Mechanism 1: retries\n  Findings: 1, 2, 3\n  Cause: one'
     const { findings } = reportIn({ result: `${finding(1)}\n${finding(2)}\n\n${mechanism}\n\n${clean(2)}` }, 'add-x')
     expect(findings).toEqual([finding(1), finding(2), mechanism].map((text) => ({ of: 'add-x', text })))
-  })
-
-  it('reads a task of any form, and counts only an x as done', () => {
-    expect(tasksIn('## 1\n- [x] a\n* [X] b\n  - [ ] c\n1. [] d\n- [~] e\ntext\n')).toEqual([
-      { task: 'a', done: true }, { task: 'b', done: true }, { task: 'c', done: false }, { task: 'd', done: false }, { task: 'e', done: false },
-    ])
   })
 })

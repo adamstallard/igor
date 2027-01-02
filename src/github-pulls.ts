@@ -294,6 +294,12 @@ export class GitHubPulls implements PullRequestHost {
     return clean
   }
 
+  fileUrl(repo: string, commit: string, path: string): string {
+    // A parenthesis could end the link that a body makes of this address.
+    const encoded = path.split('/').map((part) => encodeURIComponent(part).replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29')))
+    return `https://github.com/${repo}/blob/${commit}/${encoded.join('/')}`
+  }
+
   defaultBranch(repo: string): Promise<string> {
     return defaultBranch(repo)
   }

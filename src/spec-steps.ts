@@ -1,19 +1,21 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { mkdir, open, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { OtherPull } from './adapter.js'
 import {
   CONFLICT_MARKER, declarations, DECLARATION_FILE, SEPARATOR_MARKER, undone, undoneAs,
-  type WorkerInput, type WorkerOutput,
+  type Declaration, type WorkerInput, type WorkerOutput,
 } from './execute.js'
-import {
-  GITLINK, LoopTree, runProgram, shown, SYMLINK, type Author, type BaseMerge, type Change, type NewCommit, type PathName,
-  type Snapshot,
-} from './loop-tree.js'
-import { fixPrompt, requirementsMet, type Met } from './phase-prompts.js'
+import { answersFor, questionsIn, tasksIn, tickedSince, type ChangeAnswer, type HeldChange, type HeldChanges, type TaskCount, type Trees } from './item-changes.js'
+import { LoopTree, shown, type Author, type BaseMerge, type Change, type NewCommit, type PathName } from './loop-tree.js'
+import { fateOf } from './path-fate.js'
+import { above, changesBetween, GITLINK, SYMLINK, type Reading } from './path-state.js'
+import { findingsFixed, fixPrompt, requirementsMet, withoutAnswers } from './phase-prompts.js'
 import { changesIn, onSpecificationPath, type Phase } from './phases.js'
 import { withoutClosers } from './pull-text.js'
 import { asCode } from './quote.js'
-import type { BaseChange } from './worktree.js'
+import { runProgram } from './run-program.js'
+import { named, type BaseChange } from './worktree.js'
 
 /**
  * What a two-phase run does between its worker's end and its push. It takes the worker's files and has
@@ -66,9 +68,9 @@ export interface Work {
   directory: string
   outbox: string
   /** What `directory` held when the worker started. */
-  before: Snapshot
-  /** The worker's final message. Empty for a catch-up that needed no worker. */
-  message: string
+  before: Reading
+  /** The worker's final message. Absent for a catch-up that needed no worker. */
+  message?: string
   /** For a catch-up: the merge, and what the base changed, as `WorkingTree.merge` gives it. */
   merge?: BaseMerge & { baseChanges: readonly BaseChange[] }
 }
@@ -94,14 +96,21 @@ export interface OpenChange {
    * Why it is open. The detail is a worker's or a program's own words.
    * - `worker-said-no`: the worker said that a requirement is not met;
    * - `worker-did-not-say`: it did not say whether they are all met;
-   * - `tasks-left`: `unticked` lists them;
-   * - `archive-failed`: `openspec` refused it, or the script reports an error in the result;
-   * - `taken-away`: the worker archived or removed it, and nobody checked that it was finished;
-   * - `new`: this run added it, so no worker was asked about its requirements.
+   * - `not-asked`: the run had no worker to ask, or the change was none of the item's when it started;
+   * - `tasks-left`: a task of it, or of another of the item's changes, is not ticked;
+   * - `open-questions`: its design.md lists a question that nobody has answered;
+   * - `archive-failed`: `openspec` refused it, or the script reports an error in the result.
    */
-  why: 'worker-said-no' | 'worker-did-not-say' | 'tasks-left' | 'archive-failed' | 'taken-away' | 'new'
+  why: Extract<ChangeAnswer, { is: 'open' }>['why'] | 'archive-failed'
   detail: string
-  unticked: string[]
+  tasks: TaskCount
+}
+
+/** A change that a worker archived, or one of the item's that it deleted, which the loop put back. Only the loop archives. */
+export interface PutBack {
+  name: string
+  /** The specs in force that the worker had changed in archiving it, which are as they were before. */
+  specs: string[]
 }
 
 /** What the pull request's body has to say of the run. Each string may be anybody's text, so show it as code. */
@@ -109,12 +118,15 @@ export interface SpecFacts {
   /** Paths that a phase-one run did not publish. */
   dropped: string[]
   /**
-   * Past phase one: paths that could not be read, or that lie in a submodule. The pull request holds
-   * what it held there before.
+   * Past phase one: paths that could not be read, or that git could not store as they are, and each
+   * submodule in which the worker changed a file. The pull request holds what it held there before.
    */
   unreadable: string[]
-  /** What the last read of each change and record still found. */
-  findings: Finding[]
+  putBack: PutBack[]
+  /** For each finding that came after the fix round or the archive, the change or record that it is about. Nobody acted on these. */
+  unfixed: string[]
+  /** How many open questions each of the pull request's changes has, where it has any. */
+  questions: { change: string; count: number }[]
   /**
    * The decision records that a read was given. A record links the pages that hold its evidence, and a
    * read opens no page, so the body has to say that nobody checked these links.
@@ -122,16 +134,19 @@ export interface SpecFacts {
   recordsRead: string[]
   /** Specs in force that the worker edited, which no read covers. */
   unreadSpecs: string[]
-  /** Whether the run changes any file for which `onSpecificationPath` is false. */
+  /** Whether the whole pull request changes a file outside `openspec/`. */
   changesCode: boolean
-  /** The tasks of the item's changes that this run ticked. */
-  ticked: { change: string; task: string }[]
+  /**
+   * Past phase one: how many tasks the whole pull request ticks in each of the item's changes, with the
+   * path of the list, and the changes that it archives, in this run or an earlier one.
+   */
+  ticked: { change: string; tasks: number; path: string }[]
   archived: string[]
   /** Past phase one: the item's changes that this run leaves unfinished. */
   open: OpenChange[]
   /** What a catch-up undid of the base's changes, each declared by the worker. */
   reverts: string[]
-  /** The final message of the last worker, which is the fix round's where there was one. */
+  /** The final messages for people: the fix round's first, if there was one, and then the worker's. */
   message: string
 }
 
@@ -153,8 +168,9 @@ export type SpecOutcome =
       /** The paths, errors or base changes that `why` is about. */
       about: string[]
       dropped: string[]
-      /** Paths that could not be read, or that lie in a submodule. */
+      /** As in `SpecFacts`, and at phase one the paths that stopped the run. */
       unreadable: string[]
+      putBack: PutBack[]
       /** Set where the archive was tried and failed. */
       archive?: OpenChange[]
       message: string
@@ -173,37 +189,243 @@ const ERROR_LIMIT = 500
 
 // --- What the worker left ------------------------------------------------------------------------
 
-interface Taken {
+interface Taken extends Earlier {
   tree: string
+  /** How `tree` differs from the files that the worker was given. */
   changes: Change[]
+  /** Paths that no run may leave out without a person knowing. */
+  stops: PathName[]
   dropped: string[]
-  unreadable: PathName[]
+  unreadable: string[]
 }
 
-/** The worker's changes laid over the branch, or over the merge, as the run's phase lets them through. */
-async function take(tree: LoopTree, run: SpecRun, work: Work): Promise<Taken> {
-  const over = work.merge?.tree ?? (await tree.treeOf(tree.start))
-  const after = await tree.snapshot(work.directory, over)
-  const { changes: all, unreadable } = await tree.changed(work.before, after)
-  // A submodule's directory is empty in a worker's tree. A file written there belongs to another
-  // repository, and taking it would remove the submodule.
-  const submodules = [...(await tree.files(over)).values()]
-    .filter((f) => f.mode === GITLINK && all.some((c) => c.path.startsWith(`${f.name.path}/`)))
-    .map((f) => f.name.path)
-  const foreign = (c: Change): boolean => submodules.some((path) => c.path.startsWith(`${path}/`))
-  // Such a file also makes its submodule look removed.
-  const changes = all.filter((c) => !submodules.includes(c.path))
-  const taken = changes.filter((c) => !foreign(c) && (run.phase === 'two' || onSpecificationPath(c.path)))
-  const left = changes.filter((c) => !taken.includes(c))
+/** What the loop put back. Only its own tree holds that: the worker's directory stays as the worker left it. */
+interface Earlier {
+  putBack: PutBack[]
+  /** The files of the changes put back that were not at their usual paths when the worker ended. */
+  missing: ReadonlySet<string>
+  /** The files of `missing` that were not in the archive either. The worker of a fix round cannot see these. */
+  lost: ReadonlySet<string>
+}
+
+/** The tree that the worker's directory was made from. */
+const givenTo = async (tree: LoopTree, work: Work): Promise<string> => work.merge?.tree ?? tree.treeOf(tree.start)
+
+/**
+ * The worker's changes laid over the branch, or over the merge, as the run's phase lets them through.
+ * `earlier` is what was put back after the worker before this one.
+ */
+async function take(tree: LoopTree, run: SpecRun, work: Work, trees: Omit<Trees, 'result'>, earlier: Earlier = { putBack: [], missing: new Set(), lost: new Set() }): Promise<Taken> {
+  const over = await givenTo(tree, work)
+  const changes: Change[] = []
+  const stops: PathName[] = []
+  const leftOut: PathName[] = []
+  for (const { name, before, after } of changesBetween(work.before, await tree.snapshot(work.directory, over, work.before))) {
+    const path = named(Buffer.from(name, 'latin1'))
+    const fate = fateOf(before?.kind ?? 'absent', after?.kind ?? 'absent', path.rawName === undefined ? path.path : undefined, run.phase)
+    if (fate === 'stops') stops.push(path)
+    else if (fate === 'left-out') leftOut.push(path)
+    else if (fate === 'deleted') changes.push(path)
+    else if (fate === 'published' && (after?.kind === 'file' || after?.kind === 'link')) {
+      const mode = after.kind === 'link' ? SYMLINK : after.executable ? '100755' : '100644'
+      changes.push({ ...path, mode, blob: after.blob! })
+    }
+  }
+  // A path cannot stay as it was where a published file needs its place, or a place under it.
+  const written = new Set(changes.filter((c) => c.mode !== undefined).map((c) => c.path))
+  const parents = new Set([...written].flatMap((path) => [...above(path)]))
+  const [lost, kept] = [true, false].map((is) =>
+    leftOut.filter(({ path }) => (parents.has(path) || [...above(path)].some((up) => written.has(up))) === is))
+  stops.push(...lost!)
+  const result = await putBack(tree, over, await tree.lay(over, changes), run.changes, trees, earlier)
   return {
-    tree: await tree.lay(over, taken),
-    changes: taken,
-    dropped: run.phase === 'one' ? left.map((c) => c.path) : [],
-    unreadable: run.phase === 'one' ? unreadable : [...unreadable, ...left],
+    tree: result.tree,
+    changes: await tree.difference(over, result.tree),
+    stops,
+    dropped: run.phase === 'one' ? kept!.map(shown) : [],
+    unreadable: [...stops, ...(run.phase === 'one' ? [] : kept!)].map(shown),
+    putBack: result.putBack,
+    missing: result.missing,
+    lost: result.lost,
   }
 }
 
-/** What stops a catch-up: a conflict left in a file, or a change of the base undone with no declaration. */
+/** What `files` holds of the named changes. */
+async function holding(tree: LoopTree, files: string, names: Iterable<string>): Promise<HeldChanges> {
+  const there = await tree.files(files, 'openspec/changes')
+  const open = openIn(there)
+  const out = new Map<string, HeldChange>()
+  const text = async (path: string): Promise<string> => {
+    const file = there.get(Buffer.from(path).toString('latin1'))
+    return file === undefined || file.mode === GITLINK ? '' : await tree.read(file.blob)
+  }
+  for (const name of new Set(names)) {
+    if (!open.has(name)) continue
+    const home = `openspec/changes/${name}`
+    out.set(name, { tasks: tasksIn(await text(`${home}/tasks.md`)), questions: questionsIn(await text(`${home}/design.md`)) })
+  }
+  return out
+}
+
+/** What the run's trees hold of the item's changes before any worker started. */
+async function treesBefore(tree: LoopTree, run: SpecRun, work: Work): Promise<Omit<Trees, 'result'>> {
+  const given = await holding(tree, await givenTo(tree, work), run.changes)
+  if (work.merge === undefined) return { given, removed: new Set() }
+  const base = await holding(tree, work.merge.broughtIn, run.changes)
+  const touched = changesIn(work.merge.baseChanges.map((c) => c.path))
+  return { given, removed: new Set(touched.filter((name) => run.changes.includes(name) && !base.has(name))) }
+}
+
+type Files = ReadonlyMap<string, { name: PathName; mode: string; blob: string }>
+
+/** The changes that `files` holds open. Hidden files alone are no change, since `mv <change>/*` leaves them behind. */
+export const openIn = (files: Files): Set<string> =>
+  new Set(changesIn([...files.values()].map((f) => f.name.path).filter((path) => !/^openspec\/changes\/[^/]+\/\./.test(path))))
+
+/**
+ * The folders of the archive that `now` holds and `was` does not, each with the name of the change in it.
+ * `item` names changes that were open at some time after `was` and before `now`.
+ */
+function archivedBetween(was: Files, now: Files, item: readonly string[] = []): Map<string, string> {
+  const folders = (files: Files): Map<string, string[]> => {
+    const out = new Map<string, string[]>()
+    for (const { name, blob } of files.values()) {
+      const [folder, rest] = /^openspec\/changes\/archive\/[^/]+\/(?=(.))/s.exec(name.path) ?? []
+      if (folder !== undefined) out.set(folder, [...(out.get(folder) ?? []), ...(rest === '.' ? [] : [blob])])
+    }
+    return out
+  }
+  const [older, newer] = [folders(was), folders(now)]
+  const [open, still] = [new Set([...openIn(was), ...item]), openIn(now)]
+  const gone = new Set([...older].filter(([folder]) => !newer.has(folder)).flatMap(([, blobs]) => blobs))
+  const out = new Map<string, string>()
+  for (const [folder, blobs] of newer) {
+    // A folder with files of one that is gone is only a new name for it.
+    if (older.has(folder) || blobs.some((blob) => gone.has(blob))) continue
+    // `openspec` puts a date in front of a name, except where the name starts with one.
+    const full = folder.split('/').at(-2)!
+    const short = full.replace(/^\d{4}-\d{2}-\d{2}-/, '')
+    const own = short === '' || short === 'archive' || (open.has(full) && !(still.has(full) && open.has(short)))
+    out.set(folder, own ? full : short)
+  }
+  return out
+}
+
+/** The tasks that the pull request ticks and the changes it archives, where `files` is what it would publish. */
+async function sinceBase(tree: LoopTree, base: string, files: string, item: readonly string[]): Promise<Pick<SpecFacts, 'ticked' | 'archived'>> {
+  const between = archivedBetween(await tree.files(base, 'openspec/changes'), await tree.files(files, 'openspec/changes'), item)
+  const folders = new Map([...between].map(([folder, name]) => [name, folder]))
+  const names = [...new Set([...item, ...folders.keys()])]
+  const [was, now] = [await holding(tree, base, names), await holding(tree, files, names)]
+  const archived = [...folders.keys()].filter((name) => !now.has(name))
+  const ticked: SpecFacts['ticked'] = []
+  for (const name of names) {
+    const folder = folders.get(name)
+    const path = `${now.has(name) || folder === undefined ? `openspec/changes/${name}/` : folder}tasks.md`
+    const tasks = tickedSince(was.get(name)?.tasks ?? [], now.get(name)?.tasks ?? tasksIn((await tree.text(files, path)) ?? ''))
+    if (tasks > 0) ticked.push({ change: name, tasks, path })
+  }
+  return { ticked, archived }
+}
+
+/**
+ * Puts back, in `laid`, each change that the worker archived, and each of the item's that it deleted. A
+ * change that it archived comes back from its folder in the archive, with the tasks that it ticked, and the
+ * specs in force that the change edits are again as the worker was given them.
+ *
+ * After a fix round, `earlier` is what was put back before it. The fix round may have moved such a change
+ * back itself, and its specs in force still go back. It may also have written some files of a change that
+ * the first worker had deleted, and the other files then come back.
+ */
+async function putBack(
+  tree: LoopTree,
+  over: string,
+  laid: string,
+  item: readonly string[],
+  trees: Omit<Trees, 'result'>,
+  earlier: Earlier,
+): Promise<Earlier & { tree: string }> {
+  const out = { tree: laid, putBack: [] as PutBack[], missing: new Set<string>(), lost: new Set<string>() }
+  const given = await tree.files(over, 'openspec')
+  const archived = [...archivedBetween(given, await tree.files(laid, 'openspec'))]
+  const own = item.filter((change) => trees.given.has(change) && !trees.removed.has(change))
+  for (const name of new Set([...own, ...archived.map(([, change]) => change), ...earlier.putBack.map((p) => p.name)])) {
+    const now = await tree.files(out.tree, 'openspec')
+    const home = `openspec/changes/${name}/`
+    const under = (files: typeof now, folder: string) => [...files.values()].filter((f) => f.name.path.startsWith(folder))
+    const folders = archived.filter(([, change]) => change === name).map(([folder]) => folder)
+    // Git lists them by name, so where the worker left more than one, the one with the latest date counts.
+    const from = folders.at(-1)
+    const deleted = own.includes(name) && !openIn(now).has(name)
+    const specs = new Set(earlier.putBack.find((p) => p.name === name)?.specs)
+    const back: Change[] = []
+    const lost = under(given, home).filter((f) => earlier.lost.has(f.name.path) && !now.has(Buffer.from(f.name.path).toString('latin1')))
+    if (from !== undefined || deleted || lost.length > 0) {
+      // A file that did not reach the archive, or cannot be read there, comes back as it was.
+      const files = new Map((from !== undefined || deleted ? under(given, home) : lost).map((f) => [f.name.path, f]))
+      const moved = new Map(from === undefined ? [] : under(now, from).map((f) => [home + f.name.path.slice(from.length), f]))
+      for (const [to, f] of moved) files.set(to, f)
+      for (const [to, { mode, blob }] of files) {
+        const [was, is] = [given, now].map((files) => files.get(Buffer.from(to).toString('latin1')))
+        // A file that the worker left in its place and edited there stays as it is. So does a file that the
+        // first worker had taken away and the fix round wrote again.
+        if (is === undefined) out.missing.add(to)
+        if (is === undefined && !moved.has(to)) out.lost.add(to)
+        if (is === undefined || (!earlier.missing.has(to) && is.blob === was?.blob && is.mode === was.mode)) back.push({ path: to, mode, blob })
+      }
+    }
+    if (from !== undefined) {
+      for (const path of [...under(given, home).map((f) => f.name.path), ...back.map((c) => c.path)]) {
+        if (path.startsWith(`${home}specs/`) && path.endsWith('/spec.md')) specs.add(`openspec/${path.slice(home.length)}`)
+      }
+    }
+    const undone = [...specs].filter((path) => {
+      const [was, is] = [given, now].map((files) => files.get(Buffer.from(path).toString('latin1')))
+      if (was?.blob === is?.blob && was?.mode === is?.mode) return false
+      back.push(was === undefined ? { path } : { path, mode: was.mode, blob: was.blob })
+      return true
+    })
+    if (from === undefined && !deleted && back.length === 0) continue
+    out.tree = await tree.lay(out.tree, [...folders.flatMap((folder) => under(now, folder)).map((f) => ({ path: f.name.path })), ...back])
+    // A fix round may have deleted a change that was put back and is not the item's. Only its specs go back.
+    if (from !== undefined || deleted || openIn(now).has(name)) out.putBack.push({ name, specs: undone })
+  }
+  return out
+}
+
+/** The paths that a worker declares it keeps as the merge left them: `{"keeps": ["<path>"]}`. Anything else declares nothing. */
+export function keeps(content: string): string[] {
+  try {
+    const listed = (JSON.parse(content) as { keeps?: unknown } | null)?.keeps
+    return Array.isArray(listed) ? listed.filter((path) => typeof path === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** What the workers declared, each in its own outbox. A link or a pipe in the file's place declares nothing. */
+async function declaredIn(outboxes: readonly string[]): Promise<{ reverts: Declaration[]; keeps: Set<string> }> {
+  const texts = await Promise.all(outboxes.map(async (outbox) => {
+    const file = await open(join(outbox, DECLARATION_FILE), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch(() => undefined)
+    try {
+      return file !== undefined && (await file.stat()).isFile() ? await file.readFile('utf8') : ''
+    } catch {
+      // A file that cannot be read whole declares nothing.
+      return ''
+    } finally {
+      await file?.close()
+    }
+  }))
+  return { reverts: texts.flatMap(declarations), keeps: new Set(texts.flatMap(keeps)) }
+}
+
+/**
+ * The name git makes up for a file whose own name the other side gave to a directory or a link. Neither
+ * side holds that name, so a file must never be published under it.
+ */
+const MADE_UP = /~(?:HEAD|[0-9a-f]{40,64})(?:_\d+)?$/
+
+/** What stops a catch-up: a conflict that nobody settled, or a change of the base undone with no declaration. */
 async function resolution(
   tree: LoopTree,
   work: Work,
@@ -212,20 +434,34 @@ async function resolution(
 ): Promise<{ unresolved: string[]; undeclared: string[]; reverts: string[] }> {
   if (work.merge === undefined) return { unresolved: [], undeclared: [], reverts: [] }
   const files = await tree.files(taken.tree)
+  const merged = await tree.files(work.merge.tree)
+  const ours = await tree.files(await tree.treeOf(tree.start))
+  const theirs = await tree.files(await tree.treeOf(work.merge.broughtIn))
+  const declared = await declaredIn(outboxes)
+  const unresolved = new Set<string>()
+  for (const conflict of work.merge.conflicts) {
+    const key = (conflict.rawName ?? Buffer.from(conflict.path)).toString('latin1')
+    const [was, now] = [merged.get(key), files.get(key)]
+    // Where both sides hold the same bytes, the mode is all that conflicts.
+    const ofMode = ours.get(key) !== undefined && ours.get(key)!.blob === theirs.get(key)?.blob
+    // No worker can name a path that is not text. Git lists a file that both sides renamed under its old
+    // name too, where the merge holds nothing and so nothing is left to settle.
+    const settled =
+      conflict.rawName === undefined &&
+      (was === undefined ||
+        (MADE_UP.test(conflict.path) ? now === undefined : was.blob !== now?.blob || (ofMode && was.mode !== now.mode) || declared.keeps.has(conflict.path)))
+    if (!settled) unresolved.add(shown(conflict))
+  }
+  // A worker may have moved a conflicting text elsewhere, or settled only a part of it. A repository can
+  // set the length of the markers, so those of this merge are also found by the names git puts after them.
+  const marker = new RegExp(`^(?:<+ HEAD|>+ ${work.merge.broughtIn})(?:$|[:\\r])`, 'm')
   const conflicts = new Set(work.merge.conflicts.map((c) => c.path))
-  const unresolved = work.merge.conflicts.filter((c) => c.rawName !== undefined).map(shown)
   for (const path of new Set([...conflicts, ...taken.changes.map((c) => c.path)])) {
     const file = files.get(Buffer.from(path).toString('latin1'))
-    if (file === undefined) continue
-    // No worker can choose between two commits of a submodule, so that conflict is always left.
-    const text = file.mode === GITLINK ? undefined : await tree.read(file.blob)
-    if (text === undefined || CONFLICT_MARKER.test(text) || (conflicts.has(path) && SEPARATOR_MARKER.test(text))) {
-      unresolved.push(path)
-    }
+    if (file === undefined || file.mode === GITLINK) continue
+    const text = await tree.read(file.blob)
+    if (CONFLICT_MARKER.test(text) || marker.test(text) || (conflicts.has(path) && SEPARATOR_MARKER.test(text))) unresolved.add(path)
   }
-  const declared = (
-    await Promise.all(outboxes.map((o) => readFile(join(o, DECLARATION_FILE), 'utf8').catch(() => '')))
-  ).flatMap(declarations)
   // `undone` takes each file's blob on the branch, and the files that the worker wrote over it. Here the
   // blobs are those of the tree to publish, which already holds the worker's files. So the two lists of
   // what it wrote and removed are empty.
@@ -233,9 +469,9 @@ async function resolution(
     const blob = files.get((change.rawName ?? Buffer.from(change.path)).toString('latin1'))?.blob
     return { ...change, ...(blob === undefined ? {} : { head: blob }) }
   })
-  const found = undone(published, [], [], declared)
+  const found = undone(published, [], [], declared.reverts)
   return {
-    unresolved,
+    unresolved: [...unresolved],
     undeclared: found.filter((u) => !u.declared).map(undoneAs),
     reverts: found.filter((u) => u.declared).map(undoneAs),
   }
@@ -516,58 +752,6 @@ async function readAll(
   return out
 }
 
-// --- Tasks, and what keeps a change open ----------------------------------------------------------
-
-interface Task {
-  task: string
-  done: boolean
-}
-
-/** The tasks of a `tasks.md`, by their text. */
-export function tasksIn(text: string): Task[] {
-  return text.split(/\r?\n/).flatMap((line) => {
-    const m = /^\s*(?:[-*+]|\d+[.)])\s+\[(.?)\]\s*(.*)$/u.exec(line)
-    return m === null ? [] : [{ task: m[2]!.trim(), done: /x/i.test(m[1]!) }]
-  })
-}
-
-const untickedIn = (tasks: readonly Task[]): string[] => tasks.filter((t) => !t.done).map((t) => t.task)
-
-const tasksOf = async (tree: LoopTree, files: string, change: string): Promise<Task[]> =>
-  tasksIn((await tree.text(files, `openspec/changes/${change}/tasks.md`)) ?? '')
-
-/**
- * The tasks that are done in `after` and were open in `before`. A worker may renumber or move a task, or
- * reword a numbered one, and two can have the same text. So each task is paired with the earlier one
- * that it is most like.
- */
-export function tickedIn(before: readonly Task[], after: readonly Task[]): string[] {
-  const number = (t: Task): string => /^\d+(?:\.\d+)*/.exec(t.task)?.[0] ?? ''
-  const words = (t: Task): string => t.task.slice(number(t).length).trim()
-  const alike: ((a: Task, b: Task) => boolean)[] = [
-    (a, b) => a.task === b.task && a.done === b.done,
-    (a, b) => a.task === b.task,
-    (a, b) => words(a) === words(b) && a.done === b.done,
-    (a, b) => words(a) === words(b),
-    (a, b) => number(a) !== '' && number(a) === number(b),
-  ]
-  const left = [...before]
-  const was = new Map<Task, Task>()
-  for (const match of alike) {
-    for (const task of after) {
-      const at = was.has(task) ? -1 : left.findIndex((b) => match(task, b))
-      if (at >= 0) was.set(task, left.splice(at, 1)[0]!)
-    }
-  }
-  return after.filter((t) => t.done && was.get(t)?.done === false).map((t) => t.task)
-}
-
-/** The questions that a change's design.md lists as open, which the trailer counts. */
-function questionsIn(design: string): number {
-  const section = /^##\s+Open Questions\s*$([\s\S]*?)(?=^##?\s|(?![\s\S]))/im.exec(design)?.[1] ?? ''
-  return section.split('\n').filter((line) => /^(?:[-*+]|\d+[.)])\s/.test(line)).length
-}
-
 // --- Commit messages ------------------------------------------------------------------------------
 
 /**
@@ -609,11 +793,14 @@ export async function finishRun(tree: LoopTree, run: SpecRun, work: Work, step: 
     throw new StepError('only a revision answers change requests, each named by its id')
   }
   const script = new Script(tree, run.script)
-  const started = work.merge?.tree ?? (await tree.treeOf(tree.start))
+  const started = await givenTo(tree, work)
   const parents = [tree.start, ...(work.merge === undefined ? [] : [work.merge.broughtIn])]
   if (work.merge !== undefined && (await tree.contains(tree.start, work.merge.broughtIn))) return { kind: 'up-to-date' }
+  const before = await treesBefore(tree, run, work)
   const outboxes = [work.outbox]
-  let message = work.message
+  /** What people read, and the message of the last worker asked, which says whether the requirements are met. */
+  let message = withoutAnswers(work.message ?? '')
+  let last = work.message
 
   // The script looks from HEAD for the reads that the branch already records, and for the merge base.
   // For a catch-up, HEAD is a temporary commit that merges the base, or the script would take what the
@@ -625,15 +812,18 @@ export async function finishRun(tree: LoopTree, run: SpecRun, work: Work, step: 
       : await tree.commit(await tree.treeOf(work.merge.broughtIn), parents, 'merge\n', run.author)
   const headTree = await tree.treeOf(head)
 
-  const stopped = (taken: Taken, why: Stop['why'], about: string[]): Stop => ({
-    kind: 'stopped', why, about, dropped: taken.dropped, unreadable: taken.unreadable.map(shown), message,
-  })
+  const stopped = (taken: Taken, why: Stop['why'], about: string[]): Stop => {
+    // The reason stands on a line that `withoutAnswers` takes out, and no list of open changes gives it here.
+    const met = requirementsMet(last ?? '')
+    const reason = met.said === 'no' ? met.why : ''
+    return {
+      kind: 'stopped', why, about, dropped: taken.dropped, unreadable: taken.unreadable, putBack: taken.putBack,
+      message: [message, reason].filter((text) => text !== '').join('\n\n'),
+    }
+  }
   const judge = async (taken: Taken): Promise<SpecOutcome | { reverts: string[] }> => {
     const stop = (why: Stop['why'], about: string[]): Stop => stopped(taken, why, about)
-    // Past phase one, a path that cannot be read is left as the branch has it, as in a run of a
-    // one-phase role. A name that is not text stops a run at either phase.
-    const stopping = taken.unreadable.filter((p) => run.phase === 'one' || p.rawName !== undefined)
-    if (stopping.length > 0) return stop('unreadable', stopping.map(shown))
+    if (taken.stops.length > 0) return stop('unreadable', taken.stops.map(shown))
     const { unresolved, undeclared, reverts } = await resolution(tree, work, taken, outboxes)
     if (unresolved.length > 0) return stop('still-conflicts', unresolved)
     if (undeclared.length > 0) return stop('undoes-base', undeclared)
@@ -669,16 +859,17 @@ export async function finishRun(tree: LoopTree, run: SpecRun, work: Work, step: 
     return { errors, due: due ?? [] }
   }
 
-  let taken = await take(tree, run, work)
+  let taken = await take(tree, run, work, before)
   let judged = await judge(taken)
   if ('kind' in judged) return judged
 
   await tree.moveHead(head)
   let checked = await check(taken.tree, headTree, taken.changes)
-  let reads = await readAll(tree, run, script, taken.tree, checked.due, step)
+  const read = checked.due
+  const reads = await readAll(tree, run, script, taken.tree, read, step)
+  const unfixed: string[] = []
   let amended = 0
   if (checked.errors.length > 0 || reads.findings.length > 0) {
-    const before = reads.findings.length
     const outbox = await tree.directory('outbox')
     outboxes.push(outbox)
     const open = changesIn(await paths(tree, taken.tree, 'openspec/changes'))
@@ -688,13 +879,16 @@ export async function finishRun(tree: LoopTree, run: SpecRun, work: Work, step: 
       outbox,
       prompt: fixPrompt(
         run.phase,
-        [...new Set([...run.changes, ...changesIn(taken.changes.map((c) => c.path))])].filter((name) => open.includes(name)),
+        // Past phase one the fix round also says whether the requirements of these changes are met, which
+        // nobody asks of changes that are not the item's.
+        [...new Set([...run.changes, ...(run.phase === 'one' ? changesIn(taken.changes.map((c) => c.path)) : [])])].filter((name) => open.includes(name)),
         checked.errors.map(errorLine).join('\n'),
         reads.findings.map((f) => `In ${f.of}:\n${f.text}`).join('\n\n'),
       ),
     })
-    message = typeof output.result === 'string' ? output.result : ''
-    taken = await take(tree, run, work)
+    last = typeof output.result === 'string' ? output.result : ''
+    message = [withoutAnswers(last), message].filter((text) => text !== '').join('\n\n')
+    taken = await take(tree, run, work, before, taken)
     judged = await judge(taken)
     if ('kind' in judged) return judged
     await tree.moveHead(head)
@@ -702,23 +896,38 @@ export async function finishRun(tree: LoopTree, run: SpecRun, work: Work, step: 
     if (checked.errors.length > 0) {
       return stopped(taken, 'script-errors', checked.errors.map(errorLine))
     }
-    reads = await readAll(tree, run, script, taken.tree, checked.due, step)
-    amended = Math.max(0, before - reads.findings.length)
+    amended = Math.min(reads.findings.length, findingsFixed(last))
+    // The fix round may have been the first to edit a change or a record. Or errors had kept the script
+    // from saying what was due until the fix round was over. What was read already is not read again.
+    const late = await readAll(tree, run, script, taken.tree, checked.due.filter((unit) => !read.includes(unit)), step)
+    unfixed.push(...late.findings.map((f) => f.of))
+    reads.records.push(...late.records)
+    reads.reports = new Map([...reads.reports, ...late.reports].filter(([name]) => checked.due.includes(name)))
   }
 
   const facts: SpecFacts = {
     dropped: taken.dropped,
-    unreadable: taken.unreadable.map(shown),
-    findings: reads.findings,
+    unreadable: taken.unreadable,
+    putBack: taken.putBack,
+    unfixed,
+    questions: [],
     recordsRead: reads.records,
     unreadSpecs: taken.changes.map((c) => c.path).filter((p) => p.startsWith('openspec/specs/') && !onSpecificationPath(p)),
-    changesCode: taken.changes.some((c) => !onSpecificationPath(c.path)),
+    changesCode: false,
     ticked: [],
     archived: [],
     open: [],
     reverts: judged.reverts,
     message,
   }
+
+  const base = await tree.treeOf(work.merge?.broughtIn ?? (await tree.leftBaseAt()))
+  // The changes that the pull request edits, by this run or an earlier one.
+  const differing = (await tree.difference(base, taken.tree)).map((c) => c.path)
+  facts.changesCode = differing.some((path) => !path.startsWith('openspec/'))
+  const edited = changesIn(differing)
+  const result = await holding(tree, taken.tree, [...run.changes, ...edited])
+  facts.questions = [...result].flatMap(([change, { questions }]) => (questions === 0 ? [] : [{ change, count: questions }]))
 
   const commits: NewCommit[] = []
   if (taken.tree !== started || work.merge !== undefined) {
@@ -733,53 +942,30 @@ export async function finishRun(tree: LoopTree, run: SpecRun, work: Work, step: 
   }
 
   if (run.phase === 'two') {
-    const held = changesIn(await paths(tree, taken.tree, 'openspec/changes'))
-    // A change that a catch-up's base archived or removed is no longer the item's.
-    const gone = new Set(changesIn(work.merge?.baseChanges.map((c) => c.path) ?? []))
-    if (work.merge !== undefined) {
-      for (const name of changesIn(await paths(tree, work.merge.broughtIn, 'openspec/changes'))) gone.delete(name)
-    }
-    const added = changesIn(taken.changes.map((c) => c.path)).filter((name) => !run.changes.includes(name))
-    for (const name of run.changes) {
-      const ticked = tickedIn(await tasksOf(tree, started, name), await tasksOf(tree, taken.tree, name))
-      facts.ticked.push(...ticked.map((task) => ({ change: name, task })))
-    }
+    const answers = answersFor(run.changes, edited, { ...before, result }, last === undefined ? { said: 'not-asked' } : requirementsMet(last))
     if (commits.length > 0) await tree.moveHead(await tree.commit(taken.tree, parents, commits[0]!.message, run.author))
-    const archive = await archiveAll(tree, started, taken.tree, run.changes.filter((n) => held.includes(n)), requirementsMet(message), check)
-    facts.archived = archive.archived
-    facts.open = [
-      ...archive.open,
-      ...(await Promise.all(
-        run.changes.filter((name) => !gone.has(name) && !held.includes(name)).map(async (name) => ({
-          name,
-          why: 'taken-away' as const,
-          detail: '',
-          unticked: untickedIn(await tasksOf(tree, started, name)),
-        })),
-      )),
-      ...(await Promise.all(
-        added.filter((name) => held.includes(name)).map(async (name) => ({
-          name,
-          why: 'new' as const,
-          detail: '',
-          unticked: untickedIn(await tasksOf(tree, taken.tree, name)),
-        })),
-      )),
-    ]
-    if (run.kind === 'after-merge' && !facts.changesCode && facts.ticked.length === 0 && facts.archived.length === 0) {
-      const failed = archive.open.filter((c) => c.why === 'archive-failed')
+    const archive = await archiveAll(tree, taken.tree, answers, check)
+    for (const [name, end] of archive.ends) {
+      const open = openAs(name, end)
+      if (open !== undefined) facts.open.push(open)
+    }
+    const archived = [...archive.ends].filter(([, end]) => end.is === 'archived').map(([name]) => name)
+    Object.assign(facts, await sinceBase(tree, base, archive.tree, run.changes))
+    const ticks = facts.ticked.some((t) => run.changes.includes(t.change))
+    if (run.kind === 'after-merge' && taken.changes.every((c) => onSpecificationPath(c.path)) && !ticks && archived.length === 0) {
+      const failed = facts.open.filter((c) => c.why === 'archive-failed')
       return { ...stopped(taken, 'nothing-to-publish', []), ...(failed.length === 0 ? {} : { archive: failed }) }
     }
-    if (archive.archived.length > 0) {
+    if (archived.length > 0) {
       // While a change is open, its read covers the decision records of the capabilities it touches. Once
       // it is archived, a record that the branch edits is due a read of its own. What that read finds is
-      // only listed.
+      // only counted.
       const late = await readAll(tree, run, script, archive.tree, archive.due, step)
-      facts.findings.push(...late.findings)
+      facts.unfixed.push(...late.findings.map((f) => f.of))
       facts.recordsRead.push(...late.records)
       await tree.stage(archive.tree)
       const value = await script.sign(late.reports, 0, 0)
-      const subject = `Archive ${archive.archived.join(', ')}`
+      const subject = `Archive ${archived.join(', ')}`
       commits.push({ tree: archive.tree, message: messageOf(run, subject, '', value) })
     }
   }
@@ -787,49 +973,56 @@ export async function finishRun(tree: LoopTree, run: SpecRun, work: Work, step: 
 
   // Made only now, because src/phases.ts takes a commit's time for the time of its push. A review that
   // came in between would otherwise look newer than the push.
-  let last: string | undefined
+  let end: string | undefined
   for (const commit of commits) {
-    last = await tree.commit(commit.tree, last === undefined ? parents : [last], commit.message, run.author)
+    end = await tree.commit(commit.tree, end === undefined ? parents : [end], commit.message, run.author)
   }
-  if (last === undefined) throw new StepError('the run has nothing to commit')
-  return { kind: 'ready', head: last, facts }
+  if (end === undefined) throw new StepError('the run has nothing to commit')
+  return { kind: 'ready', head: end, facts }
+}
+
+/** The answer for a change once the loop has tried to archive the finished ones. */
+type ChangeEnd = Exclude<ChangeAnswer, { is: 'finished' }> | { is: 'archived' } | { is: 'archive-failed'; detail: string }
+
+/** What is left open of one change, which keeps the item from being closed. */
+function openAs(name: string, end: ChangeEnd): OpenChange | undefined {
+  switch (end.is) {
+    case 'archive-failed':
+      return { name, why: 'archive-failed', detail: end.detail, tasks: { left: 0, total: 0 } }
+    case 'open':
+      return { name, why: end.why, detail: end.detail, tasks: end.tasks }
+    case 'new':
+      return { name, why: 'not-asked', detail: '', tasks: end.tasks }
+    case 'archived':
+    case 'gone':
+      return undefined
+  }
 }
 
 /** Archives each finished change in turn. One whose archive fails, or leaves an error, stays as it was. */
 async function archiveAll(
   tree: LoopTree,
-  started: string,
   from: string,
-  changes: readonly string[],
-  met: Met,
+  answers: ReadonlyMap<string, ChangeAnswer>,
   check: (files: string, over: string, changes: readonly Change[]) => Promise<{ errors: ScriptError[]; due: string[] }>,
-): Promise<{ tree: string; archived: string[]; open: OpenChange[]; due: string[] }> {
-  const out = { tree: from, archived: [] as string[], open: [] as OpenChange[], due: [] as string[] }
-  const tasks = new Map<string, string[]>()
-  for (const name of changes) {
-    const now = await tasksOf(tree, from, name)
-    // A list that the worker removed still counts as the run found it, or no task would be left to tick.
-    tasks.set(name, untickedIn(now.length > 0 ? now : await tasksOf(tree, started, name)))
-  }
-  const left = [...tasks.values()].some((unticked) => unticked.length > 0)
-  for (const [name, unticked] of tasks) {
-    const open = (why: OpenChange['why'], detail = ''): void => void out.open.push({ name, why, detail, unticked })
-    if (met.said === 'no') open('worker-said-no', met.why)
-    else if (met.said === 'nothing') open('worker-did-not-say')
-    else if (left) open('tasks-left')
-    else if (!SAFE_NAME.test(name)) open('archive-failed', "the change's name holds a character that is not allowed")
-    else {
-      // Nothing that goes wrong here may lose the worker's work, so a program that cannot run or is
-      // ended counts as a failed archive too.
-      try {
-        const archived = await archiveOne(tree, out.tree, name)
-        const { errors, due } = await check(archived, from, [])
-        if (errors.length > 0) throw new StepError(errors.map(errorLine).join('\n'))
-        Object.assign(out, { tree: archived, due })
-        out.archived.push(name)
-      } catch (error) {
-        open('archive-failed', error instanceof Error ? error.message : String(error))
-      }
+): Promise<{ tree: string; ends: Map<string, ChangeEnd>; due: string[] }> {
+  const out = { tree: from, ends: new Map<string, ChangeEnd>(), due: [] as string[] }
+  for (const [name, answer] of answers) {
+    if (answer.is !== 'finished') {
+      out.ends.set(name, answer)
+      continue
+    }
+    // Nothing that goes wrong here may lose the worker's work, so a program that cannot run or is
+    // ended counts as a failed archive too.
+    try {
+      if (!SAFE_NAME.test(name)) throw new StepError("the change's name holds a character that is not allowed")
+      const archived = await archiveOne(tree, out.tree, name)
+      const { errors, due } = await check(archived, from, [])
+      if (errors.length > 0) throw new StepError(errors.map(errorLine).join('\n'))
+      Object.assign(out, { tree: archived, due })
+      out.ends.set(name, { is: 'archived' })
+    } catch (error) {
+      out.ends.set(name, { is: 'archive-failed', detail: error instanceof Error ? error.message : String(error) })
     }
   }
   return out

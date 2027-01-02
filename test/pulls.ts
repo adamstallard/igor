@@ -73,6 +73,7 @@ export function pullHost(
       await write(`ask ${login}`)
       found(p.number).requests = [...found(p.number).requests, { reviewer: login, kind: 'requested', at: at(600) }]
     },
+    fileUrl: (_repo, commit, path) => `https://host.invalid/${commit}/${path}`,
     othersOpen: async () => ({ pulls: [], leftOut: 0 }),
   }
 }

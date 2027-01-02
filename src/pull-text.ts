@@ -1,6 +1,6 @@
 import type { Candidate, Tracker } from './adapter.js'
 import { prBody, type TranscriptStore } from './execute.js'
-import type { OpenChange, SpecFacts } from './spec-steps.js'
+import type { OpenChange, PutBack, SpecFacts } from './spec-steps.js'
 import { PHASE_ONE_BLOCK, replyMarker, SPEC_TITLE, type OwnPull, type PullReview, type StaleApproval } from './phases.js'
 import { asCode, cut, quoted, withoutMarks } from './quote.js'
 import type { Role } from './role.js'
@@ -84,7 +84,10 @@ export const specHead = (role: Role, item: ItemText): string =>
  */
 function itemReference(role: Role, item: ItemText, left: readonly LeftOpen[]): string {
   if (left.length === 0) return item.linkage
-  const which = left.map((l) => `${asCode(l.change)} has work left: ${l.why.replace(/\.$/, '')}`).join('; ')
+  const more = left.length - NAMED_LIMIT
+  const which =
+    left.slice(0, NAMED_LIMIT).map((l) => `${asCode(l.change)} has work left: ${l.why}`).join('; ') +
+    (more <= 0 ? '' : `; and so ${more === 1 ? 'has' : 'have'} ${more} more`)
   return (
     `**Merging this leaves ${item.name} open**, because ${which}. To have ${role.name} go on after the merge, ` +
     `add ${role.name}'s label to the issue, removing it first if it is there.\n\n${item.reference}`
@@ -95,45 +98,31 @@ function itemReference(role: Role, item: ItemText, left: readonly LeftOpen[]): s
 export const buildHead = (role: Role, item: ItemText, left: readonly LeftOpen[]): string =>
   block(HEAD, itemReference(role, item, left))
 
-/** The head that a cycle writes over phase one's, where a phase two pushed and died before it wrote its own. */
+const UNDESCRIBED = '**This pull request holds an implementation.**'
+
+/** Whether a body past phase one still describes the specification. */
+export const describesSpecification = (body: string): boolean => body.includes(PHASE_ONE_BLOCK) || body.includes(UNDESCRIBED)
+
+/**
+ * The head that a cycle writes over phase one's, where a phase two pushed and died before it wrote its own.
+ * A catch-up, which keeps the description, writes this head again, so that it goes on saying what the
+ * description is of.
+ */
 export const unwrittenHead = (role: Role, item: ItemText, left: readonly LeftOpen[]): string =>
   block(
     HEAD,
-    `**This pull request holds an implementation.** The run that wrote it ended before it could describe it here, so ` +
+    `${UNDESCRIBED} The run that wrote it ended before it could describe it here, so ` +
       `read the commits. Any text below describes the specification.\n\n${itemReference(role, item, left)}`,
   )
 
-/**
- * What a body says of a run beside its description. Each of `required` makes one note whose lists and
- * quotes take about `room` characters, and whose sentence is always there. Each of `optional` is one
- * note, which the body holds whole or counts as left out. Text by others in a note is already shown
- * as code: see `quote.ts`.
- */
-export interface Notes {
-  required: readonly ((room: number) => string)[]
-  optional: readonly string[]
-}
-
-const leastOf = (notes: Notes): number => notes.required.reduce((sum, note) => sum + note(0).length + 2, 0)
-
-/** The head, and the notes cut to about `room` characters. */
-function opening(head: string, notes: Notes, room: number): string {
-  let left = Math.min(room, NOTES_LIMIT) - leastOf(notes)
-  const kept = notes.required.map((note) => {
-    const text = note(Math.max(0, Math.min(left, LIST_LIMIT)))
-    left -= text.length - note(0).length
-    return text
-  })
-  const fit = notes.optional.filter((note) => note.length + 2 <= left && (left -= note.length + 2) >= 0)
-  const missing = notes.optional.length - fit.length
-  const all = [...kept, ...fit, ...(missing === 0 ? [] : [`${missing} more note${missing === 1 ? '' : 's'} did not fit here.`])]
-  return all.length === 0 ? head : `${head}\n\n${block(NOTES, all.join('\n\n'))}`
-}
+/** The head, and after it what the run has to say beside its description: see `notesOn`. */
+const opening = (head: string, notes: readonly string[]): string =>
+  notes.length === 0 ? head : `${head}\n\n${block(NOTES, notes.join('\n\n'))}`
 
 /** A whole body, for a run that describes what it did. */
 export function composeBody(
   head: string,
-  notes: Notes,
+  notes: readonly string[],
   transcript: string,
   item: Candidate,
   text: ItemText,
@@ -150,7 +139,7 @@ export function composeBody(
   // Pass `prBody` the reference alone, never the whole head and notes: it builds a regular expression
   // from that text, and JavaScript throws on one that is too long.
   const described = prBody(text.reference, keepsItemOpen ? withoutClosers(own) : own, item, store)
-  return `${opening(head, notes, NOTES_LIMIT)}${described.slice(text.reference.length)}`
+  return `${opening(head, notes)}${described.slice(text.reference.length)}`
 }
 
 /**
@@ -170,34 +159,21 @@ function replacePart(body: string, marks: readonly string[], part: string): stri
 }
 
 /** The body of a caught-up pull request: the one it had, with a new head and new notes. */
-export function refreshBody(body: string, head: string, notes: Notes, keepsItemOpen: boolean): string {
+export function refreshBody(body: string, head: string, notes: readonly string[], keepsItemOpen: boolean): string {
   const bare = replacePart(body, [NOTES], '') ?? body
-  const described = keepsItemOpen ? withoutClosers(bare) : bare
-  const over = (top: string): number => placed(described, HEADS, top).length - BODY_LIMIT
-  // Where the body would be too long, the lists and quotes in the notes are cut first. The description is
-  // cut only if the body is still too long without them, because GitHub would refuse the whole edit.
-  let room = -over(head)
-  let top = opening(head, notes, room)
-  // `opening` can go a little over its room, so this takes that excess off the room and tries again.
-  for (let excess = over(top); excess > 0 && room > 0; excess = over(top)) {
-    room -= excess
-    top = opening(head, notes, room)
-  }
-  return withHead(described, HEADS, top)
+  return withHead(keepsItemOpen ? withoutClosers(bare) : bare, HEADS, opening(head, notes))
 }
 
 const HEADS = [HEAD, PHASE_ONE_BLOCK]
 
-const placed = (body: string, marks: readonly string[], top: string): string => replacePart(body, marks, top) ?? `${top}\n\n${body}`
-
 /**
  * A body whose head is replaced by `top`, or that starts with `top` if it had no head. If GitHub would
- * refuse the result as too long, `top` goes first, and the text after it is cut at its end.
+ * refuse the result as too long, `top` goes first, and the description after it is cut at its end.
  */
 function withHead(body: string, marks: readonly string[], top: string): string {
-  const made = placed(body, marks, top)
+  const made = replacePart(body, marks, top) ?? `${top}\n\n${body}`
   if (made.length <= GITHUB_LIMIT) return made
-  return `${top}\n\n${cut(replacePart(body, marks, '') ?? body, Math.max(0, BODY_LIMIT - top.length))}`
+  return `${top}\n\n${cut(replacePart(body, marks, '') ?? body, GITHUB_LIMIT - top.length - 10)}`
 }
 
 /** Replaces the head of phase one, in the body of a pull request that is past it. */
@@ -205,17 +181,17 @@ export const correctBody = (body: string, head: string): string =>
   replacePart(body, [PHASE_ONE_BLOCK], '') === undefined ? body : withHead(body, [PHASE_ONE_BLOCK], head)
 
 /** The items in one line, as many as fit in `room`, and how many were left out. */
-export function listed(items: readonly string[], show: (item: string) => string = asCode, room = LIST_LIMIT): string {
-  const shown = fitting(items.map(show), 2, room)
+export function listed<T>(items: readonly T[], show: (item: T) => string, room = LIST_LIMIT): string {
+  const shown: string[] = []
+  let size = 0
+  for (const item of items) {
+    const text = show(item)
+    size += text.length + 2
+    if (size > room) break
+    shown.push(text)
+  }
   const left = items.length - shown.length
   return left === 0 ? shown.join(', ') : shown.length === 0 ? `${left} in all` : `${shown.join(', ')} and ${left} more`
-}
-
-/** The first of the items that together, each with a gap after it, fit in `room`. */
-function fitting(items: readonly string[], gap: number, room: number): string[] {
-  let size = 0
-  const end = items.findIndex((item) => (size += item.length + gap) > room)
-  return end === -1 ? [...items] : items.slice(0, end)
 }
 
 /** The reply to the change requests that a revision answered. `said` is its worker's account. */
@@ -228,7 +204,7 @@ export function answerReply(
 ): string {
   const named = requests.map((r) => `@${r.author} ${reviewLink(pull, r, 'this change request')}`).join(', ')
   const words = withoutMarks(said)
-  return `${commit} answers ${named}.\n\n${cut(keepsItemOpen ? withoutClosers(words) : words, LIST_LIMIT)}`
+  return `${commit} answers ${named}.\n\n${cut(keepsItemOpen ? withoutClosers(words) : words, REPLY_LIMIT)}`
 }
 
 const reviewLink = (pull: Pick<OwnPull, 'url'>, review: PullReview, text: string): string =>
@@ -239,7 +215,7 @@ export function staleReply(pull: Pick<OwnPull, 'url'>, stale: StaleApproval): st
   const reasons = [
     ...(stale.commits.length > 0 ? [`these commits landed after it: ${listed(stale.commits, (sha) => sha)}`] : []),
     ...(stale.rewritten ? ['the branch was rewritten after it'] : []),
-    ...(stale.paths.length > 0 ? [`the pull request also changes: ${listed(stale.paths)}`] : []),
+    ...(stale.paths.length > 0 ? [`the pull request also changes: ${listed(stale.paths, asCode)}`] : []),
   ]
   const step = stale.paths.length > 0 ? 'remove those paths and approve again' : 'approve the pull request as it now stands'
   return (
@@ -256,70 +232,90 @@ export const heldReply = (pull: Pick<OwnPull, 'url'>, review: PullReview, cause:
 
 /** How many characters of a body GitHub takes. It refuses a longer one. */
 const GITHUB_LIMIT = 65_536
-/** A body longer than this has its notes cut until it fits. */
-const BODY_LIMIT = 65_000
-/** How many characters of a body its notes may take, and how many of those one list or one quote may take. */
-const NOTES_LIMIT = 40_000
-const LIST_LIMIT = 15_000
-const QUOTE_LIMIT = 4_000
+/**
+ * The most that one list, one quote and one reply take. Keep the first two small: no note is cut to make
+ * room for another, so all of them and the head together have to stay far below GitHub's limit.
+ */
+const LIST_LIMIT = 1_500
+const QUOTE_LIMIT = 1_500
+/**
+ * The same for the files that phase one drops. A worker that built at phase one can have changed many, and
+ * the longest of the other notes come only after phase one, so this list can take more.
+ */
+const DROPPED_LIMIT = 10_000
+const REPLY_LIMIT = 15_000
+/** How many changes the head of a body names. */
+const NAMED_LIMIT = 10
 
-const WHY_OPEN: Record<OpenChange['why'], string> = {
-  'worker-said-no': 'its worker said that a requirement is not met',
-  'worker-did-not-say': 'its worker did not say whether every requirement is met',
-  'tasks-left': 'a task of the changes that this work covers is not ticked',
-  'archive-failed': 'archiving it failed',
-  'taken-away': 'its worker archived or removed it, and nobody checked that it was finished',
-  new: 'this work added it',
-}
+/** Gives the address of a file of the pull request, by its path. */
+export type FileLink = (path: string) => string
+
+const counted = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
+const were = (n: number): string => (n === 1 ? 'was' : 'were')
 
 /** Why each of the item's changes stays open, for the head of a body. */
-export const leftOpen = (open: readonly OpenChange[]): LeftOpen[] =>
-  open.map(({ name, why }) => ({ change: name, why: WHY_OPEN[why] }))
+export const leftOpen = (open: readonly OpenChange[], link: FileLink): LeftOpen[] =>
+  open.map(({ name, why, tasks: { left, total, gone } }) => {
+    const text = `${left} of ${counted(total, 'task')} ${left === 1 ? 'is' : 'are'} unfinished`
+    const count = left === 0 ? '' : gone === true ? `${text}, in a list that the worker removed` : `[${text}](${link(`openspec/changes/${name}/tasks.md`)})`
+    const said = {
+      'worker-said-no': 'its worker said that a requirement is not met',
+      'worker-did-not-say': 'its worker did not say whether every requirement is met',
+      'tasks-left': count === '' ? 'another change that this work covers has an unfinished task' : '',
+      'open-questions': 'its `design.md` lists an open question',
+      'archive-failed': 'archiving it failed',
+      'not-asked': count === '' ? 'this run asked no worker whether its requirements are met' : '',
+    }[why]
+    return { change: name, why: [said, count].filter((text) => text !== '').join(', and ') }
+  })
 
 /**
- * What a run has to say beside its description. `leftOut` is how many open pull requests were not compared
- * with this one, because they come from forks. `noCode` is whether the pull request, past phase one,
- * changes only files under `openspec/`.
+ * What a run has to say beside its description, each note whole. `leftOut` is how many open pull requests
+ * were not compared with this one, because they come from forks. `noCode` is whether the pull request,
+ * past phase one, changes only files under `openspec/`.
  */
-export function notesOn(facts: SpecFacts, leftOut: number, noCode: boolean): Notes {
-  const naming = (items: readonly string[], said: (list: string) => string): Notes['required'] =>
-    items.length === 0 ? [] : [(room) => said(listed(items, asCode, room))]
-  const ticked = facts.ticked.map((t) => `${asCode(t.task.slice(0, 300))} in ${asCode(t.change)}`)
-  return {
-    required: [
-      ...(noCode
-        ? [
-            (room: number): string =>
-              'This pull request changes no code.' +
-              (ticked.length === 0 ? '' : ` It ticks ${listed(ticked, (t) => t, room / 2)}.`) +
-              (facts.archived.length === 0 ? '' : ` It archives ${listed(facts.archived, asCode, room / 2)}.`),
-          ]
-        : []),
-      ...naming(facts.dropped, (list) => `Only the specification is published, so these changes of the worker's were dropped: ${list}.`),
-      ...naming(facts.unreadable, (list) => `These paths could not be read, so they stand as they were: ${list}.`),
-      ...naming(facts.reverts, (list) => `This undoes changes of the base branch on purpose: ${list}.`),
-      ...naming(
-        facts.unreadSpecs,
-        (list) => `No consistency read covers the edit of ${list}, because spec-check reads only open changes and decision records.`,
-      ),
-      ...naming(facts.recordsRead, (list) => `The links in these decision records were not checked: ${list}.`),
-      ...(leftOut === 0
-        ? []
-        : [() => `${leftOut} open pull request${leftOut === 1 ? '' : 's'} from forks ${leftOut === 1 ? 'was' : 'were'} not compared with this one.`]),
-      ...facts.open.flatMap(({ name, why, detail, unticked }) => [
-        ...(detail === ''
-          ? []
-          : [(room: number): string => `Of ${asCode(name)}, ${why === 'archive-failed' ? '`openspec` said' : 'the worker said'}:\n\n${quoted(detail, Math.min(room, QUOTE_LIMIT))}`]),
-        ...(unticked.length === 0 ? [] : [(room: number): string => `Not ticked in ${asCode(name)}:\n\n${tasks(unticked, room)}`]),
-      ]),
-    ],
-    optional: facts.findings.map(({ of, text }) => `The consistency read still finds in ${asCode(of)}:\n\n${quoted(text, QUOTE_LIMIT)}`),
-  }
+export function notesOn(facts: SpecFacts, leftOut: number, noCode: boolean, link: FileLink): string[] {
+  const naming = (items: readonly string[], said: (list: string) => string): string[] => (items.length === 0 ? [] : [said(listed(items, asCode))])
+  const quoting = (said: string, words: string): string[] => (words === '' ? [] : [`${said}:\n\n${quoted(words, QUOTE_LIMIT)}`])
+  const refused = facts.open.filter((c) => c.why === 'archive-failed')
+  const late = [...new Set(facts.unfixed)].map((of) => ({ of, count: facts.unfixed.filter((name) => name === of).length }))
+  return [
+    ...(noCode
+      ? [
+          'This pull request changes no code.' +
+            (facts.ticked.length === 0 ? '' : ` It ticks ${listed(facts.ticked, (t) => `[${counted(t.tasks, 'task')}](${link(t.path)}) of ${asCode(t.change)}`)}.`) +
+            (facts.archived.length === 0 ? '' : ` It archives ${listed(facts.archived, asCode)}.`),
+        ]
+      : []),
+    ...(facts.questions.length === 0
+      ? []
+      : [`${listed(facts.questions, (q) => `${asCode(q.change)} has [${counted(q.count, 'open question')}](${link(`openspec/changes/${q.change}/design.md`)})`)}.`]),
+    ...(facts.dropped.length === 0
+      ? []
+      : [`Only the specification is published, so these changes of the worker's were dropped: ${listed(facts.dropped, asCode, DROPPED_LIMIT)}.`]),
+    ...naming(facts.unreadable, (list) => `These paths could not be read, so they stand as they were: ${list}.`),
+    ...putBackNote(facts.putBack),
+    ...naming(facts.reverts, (list) => `This undoes changes of the base branch on purpose: ${list}.`),
+    ...naming(
+      facts.unreadSpecs,
+      (list) => `No consistency read covers the edit of ${list}, because spec-check reads only open changes and decision records.`,
+    ),
+    ...(late.length === 0 ? [] : [`The last consistency reads had findings that no worker was given: ${listed(late, (l) => `${l.count} on ${asCode(l.of)}`)}.`]),
+    ...naming(facts.recordsRead, (list) => `The links in these decision records were not checked: ${list}.`),
+    ...(leftOut === 0 ? [] : [`${counted(leftOut, 'open pull request')} from forks ${were(leftOut)} not compared with this one.`]),
+    // The worker answers once for all the changes, so its words are the same for each.
+    ...quoting('Of the requirements, the worker said', facts.open.find((c) => c.why === 'worker-said-no')?.detail ?? ''),
+    // The 7 are the length of `[cut]` and of the line breaks before and after it.
+    ...quoting('`openspec` or spec-check refused the archive', refused.map((c) => cut(`${c.name}: ${c.detail}`, Math.floor(QUOTE_LIMIT / refused.length) - 7)).join('\n')),
+  ]
 }
 
-/** As many tasks as fit, one on a line, and how many were left out. */
-function tasks(unticked: readonly string[], room: number): string {
-  const fit = fitting(unticked.map((t) => `- ${asCode(t.slice(0, 300))}`), 1, room)
-  const left = unticked.length - fit.length
-  return [...fit, ...(left === 0 ? [] : [fit.length === 0 ? `- ${left} in all` : `- and ${left} more`])].join('\n')
+/** What a body or a handoff says of the changes that a worker took away. It is empty where there is none. */
+export function putBackNote(changes: readonly PutBack[]): string[] {
+  if (changes.length === 0) return []
+  const specs = [...new Set(changes.flatMap((change) => change.specs))]
+  return [
+    `The worker archived or deleted ${listed(changes, (c) => asCode(c.name))}, which ${were(changes.length)} put back.` +
+      (specs.length === 0 ? '' : ` These specs are again what they were before the worker started: ${listed(specs, asCode)}.`),
+  ]
 }

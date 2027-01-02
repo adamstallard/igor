@@ -173,8 +173,8 @@ number.
 
 ### Requirement: Quoted text is shown as code
 
-Wherever a two-phase run or the loop puts a path, a consistency read's finding, a task's text or a
-command's output in a post, it SHALL show that text as code. Nothing in the text SHALL end that code
+Wherever a two-phase run or the loop puts a path, a name from the repository or a command's output in a
+post, it SHALL show that text as code. Nothing in the text SHALL end that code
 early, close an issue or notify anybody.
 
 #### Scenario: A path that reads like a mention is shown as a path
@@ -182,6 +182,17 @@ early, close an issue or notify anybody.
 - **WHEN** a phase-one worker adds a file outside the specification path named `` fixes #12 `@alice.md
   ``
 - **THEN** the body shows the whole name as code, closes nothing and notifies nobody
+
+### Requirement: A long list in a post is cut
+
+The loop SHALL set a limit to the length of each list that this capability puts in a body, a handoff or a
+reply, so that GitHub does not refuse the post. A longer list SHALL be cut to that limit, and the post
+SHALL say how many more entries there are.
+
+#### Scenario: More paths are dropped than a body holds
+
+- **WHEN** a phase-one worker also changed 400 files under `src/`
+- **THEN** the body names as many of them as its limit allows, and says how many more were dropped
 
 ### Requirement: A mark in each commit gives the phase
 
@@ -504,9 +515,7 @@ handoff SHALL link the Igor's newest pull request for the item and give the work
 
 Where a person's hand-over after a merge started a phase two, and its worker changed nothing outside the
 specification path, the run SHALL still open its pull request if the worker ticked a task of the item's
-changes or the loop archived one of those changes. The body of such a pull request SHALL say that it
-changes no code, and name the ticked tasks and the archived changes, where *The title and body say what
-the pull request holds* has it describe an implementation.
+changes or the loop archived one of those changes.
 
 #### Scenario: The last task needs no code
 
@@ -526,6 +535,19 @@ the pull request holds* has it describe an implementation.
 - **WHEN** a hand-over after a merge starts a phase two, its worker only rewords a requirement, and
   `openspec archive` refuses the change
 - **THEN** nothing is pushed, and the item is handed off
+
+### Requirement: A pull request with no code says so
+
+Where a pull request past phase one changes no code, its body SHALL say so, in place of the description of
+an implementation that *The title and body say what the pull request holds* asks for. It SHALL say how
+many tasks of each change it ticks, with a link to that change's `tasks.md`, and name the changes it
+archives.
+
+#### Scenario: The ticks of a build with no code are counted
+
+- **WHEN** a build after a merge only ticks two tasks of `export`, which still has one open
+- **THEN** the body says that the pull request changes no code and ticks 2 tasks of `export`, with a link
+  to its `tasks.md`
 
 ### Requirement: Work on an open two-phase pull request needs no triage
 
@@ -889,25 +911,53 @@ brief, and say that the links in these records were not checked.
 
 ### Requirement: A read's findings get one fix round
 
-Where a run's first read, made before any archive, reports findings, or the script reports errors in the
-change, the loop SHALL start one *fix round*: a new worker that gets them as untrusted data, and may
-publish what the run's worker may. The loop SHALL then have the read made again, and list what it still
-finds in the pull request's body. No run SHALL have a second fix round.
+Where a run's consistency read, made before any archive, reports findings, or the script reports errors
+in the change, the loop SHALL start one *fix round*: a new worker that gets them as untrusted data, and
+may publish what the run's worker may. No run SHALL have a second fix round, or read the same change
+twice.
 
-#### Scenario: What remains is listed for the reviewer
+#### Scenario: Each finding is dealt with once
 
-- **WHEN** the read reports two findings, and after the fix round the second read still reports one
-- **THEN** the run publishes, and the body lists that finding
+- **WHEN** the read reports two findings, and the fix round corrects the change for one and says in its
+  final message why the other is wrong
+- **THEN** the script checks the change again, no second read starts, and the run publishes
 
 #### Scenario: A read with no findings starts no fix round
 
-- **WHEN** the first read reports nothing, and the script reports no error
-- **THEN** the run has no fix round and no second read
+- **WHEN** the read reports nothing, and the script reports no error
+- **THEN** the run has no fix round
 
-#### Scenario: Findings after the archive are listed, not fixed
+### Requirement: The fix round deals with each finding
 
-- **WHEN** the read of a decision record after the archive reports a finding
-- **THEN** no fix round starts, and the body lists the finding
+The fix round's prompt SHALL ask its worker to deal with each finding in one of three ways: fix the
+change; add a question to the change's `design.md`, under *Open Questions*, where a person has to
+decide; or begin its final message with why the finding is wrong.
+
+#### Scenario: A finding that only a person can decide becomes a question
+
+- **WHEN** the fix round adds one question to the `design.md` of `export` for a finding
+- **THEN** the body says that `export` has one open question, with a link to its `design.md`
+
+### Requirement: A finding that comes after the fix round is counted
+
+Where a read made after the fix round or after the archive reports findings, no worker SHALL get them,
+and the body SHALL say in one line how many there are and of which change or decision record.
+
+#### Scenario: A finding after the archive is counted, not fixed
+
+- **WHEN** the read of a decision record after the archive reports one finding
+- **THEN** no fix round starts, and the body says in one line that the read of that record has one finding
+
+### Requirement: The body counts the open questions
+
+Where the `design.md` of one of the changes in a two-phase run's pull request lists open questions, the
+body SHALL say in one line how many, with a link to that file. It SHALL list no question and no finding
+of a read.
+
+#### Scenario: A question from an earlier run is still counted
+
+- **WHEN** a revision leaves a question in `design.md` that the first run put there
+- **THEN** the body that the revision writes counts it
 
 ### Requirement: A change that still fails the script is handed off
 
@@ -957,9 +1007,9 @@ whatever another capability says of the skills that `igor run` links.
 
 In phase two, and in each revision or catch-up past phase one, the loop SHALL ask the worker, and the
 fix round's worker, to end by saying whether every requirement of the item's changes is met. Where the
-last one asked says yes and every task of those changes is ticked, the loop SHALL, after the run's last
-read of the open change, run `openspec archive` on each of the item's changes, and commit the result
-apart from the worker's work. The loop SHALL NOT judge the requirements itself.
+last one asked says yes and every task of those changes is ticked, the loop SHALL, after the read, run
+`openspec archive` on each of the item's changes whose `design.md` lists no open question, and commit
+the result apart from the worker's work. The loop SHALL NOT judge the requirements itself.
 
 #### Scenario: A finished change is archived in its pull request
 
@@ -972,13 +1022,13 @@ apart from the worker's work. The loop SHALL NOT judge the requirements itself.
 - **WHEN** the worker says every requirement is met, and the fix round's worker then says one is not
 - **THEN** the change is not archived
 
-### Requirement: A change that the worker took away is put back
+### Requirement: A change that a worker archived is put back
 
-In a run, archiving a change is the loop's work and not the worker's. Where a run's worker archived or
-deleted one of the item's changes, the loop SHALL put the change back before it checks the worker's
-files. Where the worker had archived it, the change SHALL keep the tasks that the worker ticked, and each
-spec in force that the change edits SHALL go back to what it was before the worker started. The body SHALL name
-the change and those specs.
+In a run, only the loop archives a change. The loop SHALL put back any change that a run's worker
+archived, and any of the item's that it deleted, before it checks the worker's files. A change that the
+worker had archived SHALL keep the tasks that the worker ticked, and each spec in force that the change
+edits SHALL go back to what it was before the worker started. The body SHALL name the change and those
+specs.
 
 #### Scenario: A change that the worker archived is put back
 
@@ -986,6 +1036,13 @@ the change and those specs.
 - **THEN** the loop puts the change back with that task ticked, and the specs it edits as they were before
   the worker started; the loop then archives the change itself if the worker said that every requirement
   is met, and the body names the change and the specs as put back
+
+#### Scenario: Another item's change is put back too
+
+- **WHEN** phase two's worker builds the item's change, and also archives the open change `billing`,
+  which is not the item's
+- **THEN** `billing` and the specs it edits are as they were before the worker started, the build is
+  published, and the body says that `billing` was put back
 
 #### Scenario: A change that the worker deleted is put back
 
@@ -1003,13 +1060,13 @@ the change and those specs.
 
 Where a change that *The loop archives a change whose requirements are met* covers is not archived, or
 the archive fails or leaves an error that the script reports, the run SHALL publish the work with the
-change open. The body SHALL say that the change is open and why, and list each unticked task, for a
-person to decide.
+change open, and a person decides how it goes on. The body SHALL say that the change is open, and why.
 
-#### Scenario: An unfinished task is listed for a person
+#### Scenario: An open question keeps the change open
 
-- **WHEN** phase two's worker says every requirement is met and leaves one task unticked
-- **THEN** the implementation is published with the change open, and the body names that task
+- **WHEN** the worker says every requirement is met, every task is ticked, and the change's `design.md`
+  lists a question that nobody has answered
+- **THEN** the change is not archived, and the body says that its `design.md` has an open question
 
 #### Scenario: A worker that does not answer leaves the change open
 
@@ -1020,6 +1077,19 @@ person to decide.
 
 - **WHEN** `openspec archive` refuses the change
 - **THEN** the implementation is published without the archive, and the body gives the refusal
+
+### Requirement: A body counts unfinished tasks and lists none
+
+Where a run leaves a change open that has unticked tasks, the body SHALL say in one line how many of its
+tasks are unfinished, with a link to its `tasks.md`. Where something else keeps the change open, the body
+SHALL say that too: the worker said that a requirement is not met, or did not say, or the archive was
+refused.
+
+#### Scenario: An unfinished task is counted for a person
+
+- **WHEN** phase two's worker says every requirement is met and leaves 3 of the change's 12 tasks unticked
+- **THEN** the implementation is published with the change open, and the body says "3 of 12 tasks are
+  unfinished", with a link to the change's `tasks.md`
 
 ### Requirement: An edit to a spec in force is reported as unread
 
@@ -1086,13 +1156,13 @@ goes on once a person removes its label and adds it again.
 ### Requirement: A catch-up keeps the description it finds
 
 A catch-up SHALL keep the title and the description it finds, and bring up to date the lines that this
-capability puts in a body, such as what a read still found, why a change is open, and the reference to
-the item.
+capability puts in a body, such as how many questions are open, why a change is open, and the reference
+to the item.
 
 #### Scenario: A catch-up keeps the description
 
-- **WHEN** a catch-up publishes, and its second read still reports a finding
-- **THEN** the title and the description stand, and the body also lists that finding
+- **WHEN** a catch-up publishes, and its fix round added an open question
+- **THEN** the title and the description stand, and the body also counts that question
 
 ### Requirement: Whom a run asks to review
 

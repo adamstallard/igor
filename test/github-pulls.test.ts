@@ -563,6 +563,10 @@ describe('who may push', () => {
 })
 
 describe('writing to a pull request', () => {
+  it('gives the address of a file at a commit, which no character of its path can end', () => {
+    expect(pulls().fileUrl('o/r', 'c1', 'openspec/a b#1/(x)%.md')).toBe('https://github.com/o/r/blob/c1/openspec/a%20b%231/%28x%29%25.md')
+  })
+
   const REQUEST = 'POST repos/o/r/pulls/40/requested_reviewers'
 
   it('asks one person, and throws where GitHub refuses or drops them', async () => {

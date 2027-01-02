@@ -10,14 +10,14 @@ import type { TwoPhaseStart } from './loop.js'
 import { historyOf, readOpen } from './own-pulls.js'
 import { buildPrompt, catchUpPrompt, revisionPrompt, specificationPrompt } from './phase-prompts.js'
 import {
-  accessNeeded, changesIn, decidersOf, itemChanges, onSpecificationPath, type DueRun, type OwnPull, type Phase, type PullReading,
+  accessNeeded, decidersOf, itemChanges, onSpecificationPath, type DueRun, type OwnPull, type Phase, type PullReading,
 } from './phases.js'
 import {
-  answerReply, buildHead, buildTitle, composeBody, itemText, leftOpen, listed, notesOn, refreshBody, specHead, specTitle, withoutClosers,
+  answerReply, buildHead, buildTitle, composeBody, describesSpecification, itemText, leftOpen, listed, notesOn, putBackNote, refreshBody, specHead, specTitle, unwrittenHead, withoutClosers,
 } from './pull-text.js'
 import { asCode, cut } from './quote.js'
 import type { Role } from './role.js'
-import { finishRun, StepError, type SpecOutcome, type SpecRun, type StepInput, type Work } from './spec-steps.js'
+import { finishRun, openIn, StepError, type SpecOutcome, type SpecRun, type StepInput, type Work } from './spec-steps.js'
 import { withTree, type GitToken, type TreeProvider, type WorkingTree } from './worktree.js'
 
 /**
@@ -160,7 +160,7 @@ export async function runPhase(
   ): Promise<PhaseEnd> {
     if (typeof job === 'string') throw new StepError(job)
     const { pull, due } = job
-    const held = changesIn([...(await loop.files(await loop.treeOf(from), 'openspec/changes')).values()].map((f) => f.name.path))
+    const held = [...openIn(await loop.files(await loop.treeOf(from), 'openspec/changes'))]
     const changes = itemChanges([...(pull === undefined ? [] : [pull]), ...job.merged], held)
     // With nothing of the item's left on the base, a hand-over after a merge asks for a new specification.
     const first = job.kind === 'first' || (job.kind === 'after-merge' && changes.length === 0)
@@ -175,7 +175,7 @@ export async function runPhase(
     const merge = merging === undefined ? undefined : { ...(await loop.merge(merging.broughtIn)), baseChanges: merging.baseChanges }
     const foreign = phase === 'one' ? (merge?.conflicts ?? []).filter(({ path }) => !onSpecificationPath(path)).map(shown) : []
     if (foreign.length > 0) {
-      return handBack('failure', `the branch conflicts with ${base} outside the specification, in ${listed(foreign)}`)
+      return handBack('failure', `the branch conflicts with ${base} outside the specification, in ${listed(foreign, asCode)}`)
     }
 
     const system = workerSystemPrompt(role, role.allow, options.lore ?? '')
@@ -190,7 +190,7 @@ export async function runPhase(
             ? specificationPrompt(item, reference)
             : buildPrompt(item, changes, reference, due?.kind === 'phase-two' ? due.approval : undefined)
 
-    let message = ''
+    let message: string | undefined
     // A merge that came out clean after all leaves a worker nothing to decide.
     if (merge === undefined || merge.conflicts.length > 0) {
       const output = await session(kind, { cwd: tree.path, outbox: tree.outbox, system, prompt }, 'worker')
@@ -206,7 +206,7 @@ export async function runPhase(
       subject: withoutClosers(kind === 'catch-up' ? `Merge ${base} into ${pull!.branch}` : kind === 'revision' ? `Answer a review: ${title}` : title),
       author, script, others: others.pulls,
     }
-    const work: Work = { directory: tree.path, outbox: tree.outbox, before, message, ...(merge === undefined ? {} : { merge }) }
+    const work: Work = { directory: tree.path, outbox: tree.outbox, before, ...(message === undefined ? {} : { message }), ...(merge === undefined ? {} : { merge }) }
     const outcome = await finishRun(loop, run, work, (input: StepInput) =>
       input.step === 'read'
         ? session('consistency read', { cwd: input.cwd, system: input.system, prompt: input.prompt, reader: input.reader }, 'later')
@@ -222,11 +222,12 @@ export async function runPhase(
     if (status !== 'held') throw new StepError(`the claim was ${status} while it worked`)
     options.onPublish?.()
     const { facts, head } = outcome
-    const left = leftOpen(facts.open)
+    const link = (path: string): string => pulls.fileUrl(item.repo, head, path)
+    const left = leftOpen(facts.open, link)
     const top = phase === 'one' ? specHead(role, text) : buildHead(role, text, left)
     const staysOpen = phase === 'one' || left.length > 0
-    const noCode = phase === 'two' && !facts.changesCode && (pull?.paths ?? []).every((path) => path.startsWith('openspec/'))
-    const notes = notesOn(facts, others.leftOut, noCode)
+    const noCode = phase === 'two' && !facts.changesCode
+    const notes = notesOn(facts, others.leftOut, noCode, link)
     const clean = (words: string): string => (staysOpen ? withoutClosers(words) : words)
     // Make every text before the push: an error after it would leave a branch with no pull request.
     const body = composeBody(top, notes, facts.message, item, text, staysOpen, options.store)
@@ -246,7 +247,7 @@ export async function runPhase(
     const now = await pulls.now(pull)
     if (now.state !== 'open') return { end: 'not-due', why: `${pull.url} was ${now.state} while it worked, so it published nothing` }
     const edit =
-      kind === 'catch-up' ? { body: refreshBody(now.body, top, notes, staysOpen) } : { title: clean(title), body }
+      kind === 'catch-up' ? { body: refreshBody(now.body, phase === 'two' && describesSpecification(now.body) ? unwrittenHead(role, text, left) : top, notes, staysOpen) } : { title: clean(title), body }
     const reply = due?.kind === 'revision' ? answerReply(pull, due.requests, head, facts.message, staysOpen) : undefined
     if (now.head !== from || (await loop.push(pull.branch, head, from)) === 'moved') {
       throw new StepError(`the branch of ${pull.url} changed while it worked, so it published nothing`)
@@ -372,19 +373,21 @@ export const budgetReason = (gate: Omit<Gate, 'exhausted' | 'reason'>): Extract<
 
 /** What a person is told of a run whose work cannot be published. */
 function stoppedFor(stop: Extract<SpecOutcome, { kind: 'stopped' }>, base: string): ['failure' | 'nothing-to-do', string, (string | undefined)?] {
-  const list = (items: readonly string[]): string => listed(items, undefined, 10_000)
+  const list = (items: readonly string[]): string => listed(items, asCode, 10_000)
   const about = list(stop.about)
   const dropped = stop.dropped.length === 0 ? '' : ` What it changed elsewhere was dropped: ${list(stop.dropped)}.`
   const unread = stop.unreadable.length === 0 ? '' : ` These paths could not be read: ${list(stop.unreadable)}.`
-  const archive = (stop.archive ?? []).map((c) => ` Archiving ${asCode(c.name)} failed: ${asCode(cut(c.detail, 2_000))}.`).join('')
+  const back = putBackNote(stop.putBack).map((note) => ` ${note}`).join('')
+  const failed = (stop.archive ?? []).map((c) => `${asCode(c.name)} failed: ${asCode(cut(c.detail, 1_000))}`)
+  const archive = failed.length === 0 ? '' : ` Archiving ${listed(failed, (text) => text, 10_000)}.`
   const said = stop.message.trim() === '' ? undefined : stop.message
   switch (stop.why) {
     case 'unreadable':
       return ['failure', `its worker left paths that cannot be read: ${about}`]
     case 'no-change':
-      return ['nothing-to-do', `its worker wrote no OpenSpec change.${dropped}${unread}`, said]
+      return ['nothing-to-do', `its worker wrote no OpenSpec change.${back}${dropped}${unread}`, said]
     case 'nothing-to-publish':
-      return ['nothing-to-do', `its worker changed nothing that can be published.${dropped}${unread}${archive}`, said]
+      return ['nothing-to-do', `its worker changed nothing that can be published.${back}${dropped}${unread}${archive}`, said]
     case 'script-errors':
       return ['failure', `spec-check's script still finds errors in the change after a fix round: ${about}`]
     case 'still-conflicts':

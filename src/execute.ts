@@ -1239,7 +1239,8 @@ export function prBody(
     return summary === '' ? linkage : `${linkage}\n\n${summary}`
   }
   // Keep the opening, which is where a summary puts its point, and say where the rest lives.
-  const cut = summary.slice(0, PR_BODY_LIMIT)
+  // A number cut half way could be the number of another issue.
+  const cut = summary.slice(0, PR_BODY_LIMIT).replace(/(?<!\d)\d+$/, '')
   const atSentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'))
   const kept = atSentence > PR_BODY_LIMIT / 2 ? cut.slice(0, atSentence + 1) : cut.trimEnd()
   return `${linkage}\n\n${kept}\n\n${transcriptPointer(candidate, store)}`

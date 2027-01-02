@@ -34,6 +34,12 @@
   record the branch edits. So a run asks the script again after the archive, or its pull request fails
   spec-check's CI check.
   Evidence: `SKILL.md` says, "A decision record the branch edits, for a capability no open change touches, is due on its own", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#2-the-consistency-read-by-a-fresh-subagent)
+- **Rationale: A read's findings get one fix round.**
+  No session acts on what a read after the fix round finds, so such a read could only report. The reviewer
+  reads the specification anyway, and a finding listed in the body would be one more text to check against
+  it. What this gives up: no fresh reader checks what the fix round wrote, only the script and the reviewer.
+  Reconsider it if reviewers find mistakes that fix rounds made.
+  Evidence: spec-check's `SKILL.md` asks for one read in each round of review, "Once per round, at its end, each **due** change gets a read of the whole change", and has the findings fixed after it, [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#2-the-consistency-read-by-a-fresh-subagent)
 - **Rationale: The read opens no web page.**
   Anybody may have written a page that a decision record links, and the read decides what a run must still
   fix, so text on a page could turn it against the change or make it silent.

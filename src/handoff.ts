@@ -359,7 +359,7 @@ export function composeHandoff(role: Role, candidate: Candidate, handoff: Handof
       : reason.kind === 'nothing-to-do'
         ? directed
           ? `${sentence(reason.detail)}. ${relabel}`
-          : cut(withoutMarks(reason.detail), DETAIL_LIMIT)
+          : sentence(reason.detail)
         : // Another layer's sentence, and several of them end in a full stop of their own —
           // the seat's "export it." among them, which the reader then meets as "export it.."
           'it hit something it could not get past:' +

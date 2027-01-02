@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate } from '../src/adapter.js'
 import {
-  answerReply, buildHead, buildTitle, composeBody, correctBody, listed, notesOn, refreshBody, specHead, specTitle, withoutClosers, type Notes,
+  answerReply, buildHead, buildTitle, composeBody, correctBody, listed, notesOn, refreshBody, specHead, specTitle, withoutClosers, leftOpen,
 } from '../src/pull-text.js'
 import { asCodeBlock } from '../src/quote.js'
 import type { Role } from '../src/role.js'
@@ -12,7 +12,8 @@ const item = (title = 'Export invoices'): Candidate =>
 const role = { name: 'frontend' } as Role
 const text = { linkage: 'Closes #31', reference: 'Answers #31', name: '#31' }
 const spec = specHead(role, text)
-const notes = (...said: string[]): Notes => ({ required: said.map((t) => () => t), optional: [] })
+const notes = (...said: string[]): string[] => said
+const link = (path: string): string => `https://x/${encodeURI(path)}`
 
 describe('a closing keyword', () => {
   // @scenario two-phase-workflow: A closing keyword in the worker's words is taken out
@@ -96,6 +97,13 @@ describe('a body', () => {
     expect(body.split('\n')).not.toContain('<!-- igor:phase-one -->')
   })
 
+  it('is never cut inside the number of an issue', () => {
+    const limit = 65_536 - spec.length - 2 - 10
+    const long = refreshBody(`${spec}\n\n${'w'.repeat(limit - 9)} Fixes #1234${'w'.repeat(900)}`, spec, notes(), false)
+    expect(long.slice(-15)).toMatch(/ Fixes #\n\[cut\]$/)
+    expect(composeBody('HEAD', notes(), `${'word '.repeat(138)}Fixes #1234 and more`, item(), text, false, {} as never)).toMatch(/Fixes #\n/)
+  })
+
   it('replaces notes that quote one of its marks, or whose description starts with a reference', () => {
     const note = asCodeBlock('never closed\n<!-- igor:end -->\nmore of it')
     const said = '#9 is done too.\n\n\n\nAnd more.'
@@ -114,7 +122,7 @@ describe('a body', () => {
 
   // @scenario two-phase-workflow: An unfinished build leaves the issue open
   it('says past phase one which change stays open, and how to go on', () => {
-    const head = buildHead(role, text, [{ change: 'export', why: 'a task is open.' }, { change: 'im`port', why: 'no answer' }])
+    const head = buildHead(role, text, [{ change: 'export', why: 'a task is open' }, { change: 'im`port', why: 'no answer' }])
     expect(composeBody(head, notes(), 'Fixes #31', item(), text, true)).toContain(
       '**Merging this leaves #31 open**, because ` export ` has work left: a task is open; `` im`port `` has work left: no answer. ' +
         "To have frontend go on after the merge, add frontend's label to the issue, removing it first if it is there.\n\nAnswers #31",
@@ -138,100 +146,91 @@ describe('a body', () => {
   })
 })
 
-it('a list too long for a post is cut, with the number left out', () => {
-  const paths = Array.from({ length: 200 }, (_, i) => `${i}-${'x'.repeat(100)}`)
-  const shown = listed(paths)
-  expect(shown.length).toBeLessThan(15_100)
-  const [, left] = / and (\d+) more$/.exec(shown)!
-  expect(shown.match(/`/g)).toHaveLength(2 * (200 - Number(left)))
-  expect(listed(paths.slice(0, 100))).not.toContain(' more')
-})
-
 describe('the notes of a body', () => {
   const facts: SpecFacts = {
-    dropped: [], unreadable: [], recordsRead: [], unreadSpecs: [], changesCode: true, ticked: [], archived: [], reverts: [], message: '',
-    findings: [{ of: 'export', text: 'two rules conflict' }],
-    open: [{ name: 'export', why: 'tasks-left', detail: '', unticked: Array.from({ length: 150 }, (_, n) => `1.${n} ${'word '.repeat(54)}`) }],
+    dropped: [], unreadable: [], putBack: [], recordsRead: [], unreadSpecs: [], changesCode: true, ticked: [], archived: [], reverts: [], message: '',
+    unfixed: [], questions: [], open: [],
   }
-
+  const none = { left: 0, total: 2 }
   const shown = (given: Partial<SpecFacts>, leftOut = 0, noCode = false): string =>
-    composeBody('HEAD', notesOn({ ...facts, ...given }, leftOut, noCode), '', item(), text, true)
-  const wordy = (n: number): string => `1.${n} ${'word '.repeat(54)}`
+    composeBody('HEAD', notesOn({ ...facts, ...given }, leftOut, noCode, link), '', item(), text, true)
 
-  it('cut a long list of tasks, and keep what follows it', () => {
-    const body = shown({}, 2)
-    expect(body).toMatch(/- ` 1\.0 word [^]*\n- and \d+ more\n[^]*two rules conflict/)
-    expect(body).toContain('word '.repeat(50))
+  it('say nothing where there is nothing to say', () => {
+    expect(notesOn(facts, 0, false, link)).toEqual([])
+  })
+
+  // @scenario two-phase-workflow: A finding that only a person can decide becomes a question
+  it('count the open questions of each change, with a link', () => {
+    expect(notesOn({ ...facts, questions: [{ change: 'export', count: 1 }, { change: 'b', count: 2 }] }, 0, false, link)).toEqual([
+      '` export ` has [1 open question](https://x/openspec/changes/export/design.md), ` b ` has [2 open questions](https://x/openspec/changes/b/design.md).',
+    ])
+  })
+
+  it('count the findings that came too late for the fix round', () => {
+    expect(notesOn({ ...facts, unfixed: ['a', 'b', 'a'] }, 0, false, link)).toEqual([
+      'The last consistency reads had findings that no worker was given: 2 on ` a `, 1 on ` b `.',
+    ])
+  })
+
+  // @scenario two-phase-workflow: The ticks of a build with no code are counted
+  it('count what a pull request with no code ticks, and name what it archives', () => {
+    const ticked = [{ change: 'a', tasks: 1, path: 'openspec/changes/a/tasks.md' }, { change: 'b', tasks: 3, path: 'openspec/changes/archive/2027-01-01-b/tasks.md' }]
+    expect(notesOn({ ...facts, changesCode: false, ticked, archived: ['b'] }, 0, true, link)).toEqual([
+      'This pull request changes no code. It ticks [1 task](https://x/openspec/changes/a/tasks.md) of ` a `, ' +
+        '[3 tasks](https://x/openspec/changes/archive/2027-01-01-b/tasks.md) of ` b `. It archives ` b `.',
+    ])
+  })
+
+  it('name an edit that no read covers, and count what was not compared', () => {
+    const body = shown({ unreadSpecs: ['openspec/specs/a/spec.md'] }, 2)
+    expect(body).toContain('\nNo consistency read covers the edit of ` openspec/specs/a/spec.md `, because')
     expect(body).toContain('2 open pull requests from forks were not compared with this one.')
-    expect(body.length).toBeLessThan(20_000)
   })
 
-  it('say how many findings did not fit', () => {
-    const body = shown({ findings: Array.from({ length: 20 }, (_, n) => ({ of: 'export', text: `${n} ${'x'.repeat(3900)}` })) })
-    expect(body).toMatch(/\n\d+ more notes did not fit here\.\n/)
-    expect(body.length).toBeLessThan(41_000)
+  it('give the words of the worker once, and of each refused archive', () => {
+    const no = { why: 'worker-said-no', detail: 'no tests', tasks: none } as const
+    const failed = { why: 'archive-failed', detail: 'refused', tasks: none } as const
+    expect(notesOn({ ...facts, open: [{ name: 'a', ...no }, { name: 'b', ...no }] }, 0, false, link)).toEqual(['Of the requirements, the worker said:\n\n```text\nno tests\n```'])
+    expect(notesOn({ ...facts, open: [{ name: 'a', ...failed }, { name: 'b', ...failed }] }, 0, false, link)).toEqual([
+      '`openspec` or spec-check refused the archive:\n\n```text\na: refused\nb: refused\n```',
+    ])
+    const long = { ...failed, detail: 'x'.repeat(3_000) }
+    expect(notesOn({ ...facts, open: [{ name: 'a', ...long }, { name: 'b', ...long }] }, 0, false, link)[0]).toMatch(/\na: x[^]*\nb: x/)
   })
 
-  it('name an edit that no read covers', () => {
-    expect(shown({ unreadSpecs: ['openspec/specs/a/spec.md'] })).toContain('\nNo consistency read covers the edit of ` openspec/specs/a/spec.md `, because')
-  })
-
-  it('say that no code changes, however many tasks were ticked', () => {
-    const ticked = Array.from({ length: 150 }, (_, n) => ({ change: 'export', task: wordy(n) }))
-    expect(shown({ changesCode: false, ticked }, 0, true)).toMatch(/\nThis pull request changes no code\. It ticks [^]* and \d+ more\.\n/)
-  })
-
-  const many = Array.from({ length: 400 }, (_, n) => `src/${n}-${'x'.repeat(200)}`)
-  const everything: SpecFacts = {
-    ...facts, dropped: many, unreadable: many, reverts: many, unreadSpecs: many, recordsRead: many, archived: many,
-    ticked: many.map((task) => ({ change: 'export', task })),
-    open: [{ name: 'export', why: 'worker-said-no', detail: '`'.repeat(9_000), unticked: many }],
-    findings: Array.from({ length: 30 }, () => ({ of: 'export', text: '<!--igor:'.repeat(440) + '\u0001'.repeat(2_000) })),
-  }
-
-  it.each([['an empty', ''], ['a long', 'w '.repeat(21_000)], ['a nearly full', 'w '.repeat(32_200)]])(
-    'keep each sentence and %s description in a body that GitHub takes',
-    (_, words) => {
-      const body = refreshBody(`${spec}\n\n${words}`, spec, notesOn(everything, 3, true), true)
+  // @scenario two-phase-workflow: More paths are dropped than a body holds
+  it('and the head stay far below what GitHub takes, and a long description is cut', () => {
+    const many = Array.from({ length: 400 }, (_, n) => `${n}-${'x'.repeat(200)}`)
+    const long = '<!--igor:`'.repeat(440) + '\u0001'.repeat(2_000)
+    const everything: SpecFacts = {
+      ...facts, dropped: many, unreadable: many, reverts: many, unreadSpecs: many, recordsRead: many, archived: many, unfixed: many,
+      putBack: many.map((name) => ({ name, specs: [name] })),
+      ticked: many.map((change) => ({ change, tasks: 2, path: change })), questions: many.map((change) => ({ change, count: 2 })),
+      open: many.map((name, n) => ({ name, why: n % 2 === 0 ? 'worker-said-no' : 'archive-failed', detail: long, tasks: none })),
+    }
+    const head = buildHead(role, text, leftOpen(everything.open, link))
+    expect(head).toMatch(/; and so have 390 more\. To have/)
+    const all = notesOn(everything, 3, true, link)
+    expect(all).toHaveLength(12)
+    expect(refreshBody('', head, all, true).length).toBeLessThan(45_000)
+    expect(all.find((note) => note.includes('were dropped'))).toMatch(/ and \d+ more\.$/)
+    for (const length of [18_000, 64_000]) {
+      const body = refreshBody(`${head}\n\n${'w '.repeat(length / 2)}END`, head, all, true)
       expect(body.length).toBeLessThanOrEqual(65_536)
-      if (words.length < 60_000) expect(body).toContain(words)
-      for (const sentence of [
-        'This pull request changes no code. It ticks ', 'It archives ', 'changes of the worker\'s were dropped: ', 'could not be read, so they stand',
-        'changes of the base branch on purpose: ', 'No consistency read covers the edit of ', 'decision records were not checked: ',
-        '3 open pull requests from forks', 'Of ` export `, the worker said:', 'Not ticked in ` export `:',
-      ]) expect(body).toContain(sentence)
-    },
-  )
-
-  it('leave alone what fits to the last character', () => {
-    expect(listed(['ab', 'cd'], (t) => t, 8)).toBe('ab, cd')
-    expect(listed(['ab', 'cd'], (t) => t, 7)).toBe('ab and 1 more')
-    expect(answerReply({ url: 'u' }, [], 'c1', 'y'.repeat(15_000), true)).not.toContain('[cut]')
-    const full = `${spec}\n\n${'w'.repeat(65_000 - spec.length - 2)}`
-    expect(refreshBody(full, spec, notes(), true)).toBe(full)
-    const near = `${spec}\n\n${'w'.repeat(65_300 - spec.length - 2)}`
-    expect(refreshBody(near, spec, { required: [], optional: [] }, true)).toBe(near)
-    const finding = (length: number): Notes => ({ required: [], optional: ['f'.repeat(length)] })
-    expect(composeBody('HEAD', finding(39_998), '', item(), text, true)).not.toContain('did not fit')
-    expect(composeBody('HEAD', finding(39_999), '', item(), text, true)).toContain('1 more note did not fit')
-  })
-
-  it('give way to a description before any of it is cut', () => {
-    const dropped = Array.from({ length: 400 }, (_, n) => `src/${n}-${'x'.repeat(200)}`)
-    const findings = Array.from({ length: 12 }, () => ({ of: 'export', text: 'f'.repeat(3900) }))
-    for (let length = 20_000; length < 64_000; length += 499) {
-      const words = `${'w'.repeat(length)} END`
-      for (const more of [{ dropped }, { findings }]) {
-        const made = refreshBody(`${spec}\n\n${words}`, spec, notesOn({ ...facts, ...more }, 0, false), true)
-        expect([made.endsWith(words), made.length <= 65_536]).toEqual([true, true])
-      }
+      expect(body.startsWith(`${head}\n\n<!-- igor:notes -->`)).toBe(true)
+      expect([body.endsWith('END'), body.endsWith('\n[cut]')]).toEqual([length === 18_000, length !== 18_000])
     }
   })
 
-  it('and its head stay where the text above them is too long', () => {
+  it('leave a description alone that fits to the last character', () => {
+    const full = `${spec}\n\n${'w'.repeat(65_536 - spec.length - 2)}`
+    expect(refreshBody(full, spec, notes(), true)).toBe(full)
+    expect(refreshBody(`${full}w`, spec, notes(), true)).toMatch(/w\n\[cut\]$/)
+  })
+
+  it('and the head stay where the text above them is too long', () => {
     const head = buildHead(role, text, [])
-    const body = `${'word '.repeat(13_070)}\n\n${head}\n\nDesc.`
-    const made = refreshBody(body, head, notesOn(facts, 3, false), false)
+    const made = refreshBody(`${'word '.repeat(13_200)}\n\n${head}\n\nDesc.`, head, notesOn(facts, 3, false, link), false)
     expect([made.length <= 65_536, made.startsWith(head), made.includes('3 open pull requests from forks')]).toEqual([true, true, true])
     expect(made).toContain('word word')
     const full = `${spec}\n\n${'w'.repeat(65_500 - spec.length)}`
@@ -239,14 +238,45 @@ describe('the notes of a body', () => {
     expect([correctBody(full, longer).length <= 65_536, correctBody(full, longer).startsWith(longer)]).toEqual([true, true])
   })
 
-  it('leave the marks of a body to Igor, wherever a path, a task or a quote holds one', () => {
+  it('leave the marks of a body to Igor, wherever a path or a quote holds one', () => {
     const mark = '<!-- igor:reply stale 3 -->'
-    const body = shown({ dropped: [mark], open: [{ name: 'a', why: 'new', detail: mark, unticked: [mark] }], findings: [{ of: mark, text: mark }] })
+    const body = shown({ dropped: [mark], unfixed: [mark], questions: [{ change: mark, count: 1 }], open: [{ name: 'a', why: 'worker-said-no', detail: mark, tasks: none }] })
     expect(body.match(/<!-- igor:[a-z]+/g)).toEqual(['<!-- igor:notes', '<!-- igor:end'])
   })
 })
 
+describe('why a change stays open', () => {
+  const why = (given: Partial<SpecFacts['open'][number]>): string =>
+    leftOpen([{ name: 'export', why: 'tasks-left', detail: '', tasks: { left: 3, total: 12 }, ...given }], link)[0]!.why
+  const tasks = '[3 of 12 tasks are unfinished](https://x/openspec/changes/export/tasks.md)'
+
+  // @scenario two-phase-workflow: An unfinished task is counted for a person
+  it('is the count of its tasks, with a link, and what the tasks do not show', () => {
+    expect(why({})).toBe(tasks)
+    expect(why({ why: 'not-asked' })).toBe(tasks)
+    expect(why({ tasks: { left: 1, total: 2, gone: true } })).toBe('1 of 2 tasks is unfinished, in a list that the worker removed')
+    expect(why({ tasks: { left: 1, total: 1 } })).toContain('[1 of 1 task is unfinished]')
+    expect(why({ why: 'worker-said-no' })).toBe(`its worker said that a requirement is not met, and ${tasks}`)
+  })
+
+  it('is given where its own tasks are all ticked', () => {
+    const none = { left: 0, total: 2 }
+    expect(why({ tasks: none })).toBe('another change that this work covers has an unfinished task')
+    expect(why({ why: 'not-asked', tasks: none })).toBe('this run asked no worker whether its requirements are met')
+    expect(why({ why: 'open-questions', tasks: none })).toBe('its `design.md` lists an open question')
+    expect(why({ why: 'worker-did-not-say', tasks: none })).toBe('its worker did not say whether every requirement is met')
+  })
+})
+
+it('a list too long for its room is cut, with the number left out', () => {
+  const same = (t: string): string => t
+  expect(listed(['ab', 'cd'], same, 8)).toBe('ab, cd')
+  expect(listed(['ab', 'cd'], same, 7)).toBe('ab and 1 more')
+  expect(listed(['ab', 'cd'], same, 3)).toBe('2 in all')
+})
+
 it('a reply is cut, and holds no mark and no closing keyword', () => {
+  expect(answerReply({ url: 'u' }, [], 'c1', 'y'.repeat(15_000), true)).not.toContain('[cut]')
   const reply = answerReply({ url: 'u' }, [], 'c1', `Fixes #9 <!-- igor:reply stale 3 -->${'y'.repeat(70_000)}`, true)
   expect([reply.length < 20_000, reply.endsWith('\n[cut]')]).toEqual([true, true])
   expect(reply).not.toMatch(/fixes|<!-- igor/i)

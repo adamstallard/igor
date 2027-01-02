@@ -13,5 +13,5 @@ for (const capability of existsSync(`${from}/specs`) ? readdirSync(`${from}/spec
   writeFileSync(`openspec/specs/${capability}/spec.md`, readFileSync(`${from}/specs/${capability}/spec.md`))
 }
 mkdirSync('openspec/changes/archive', { recursive: true })
-renameSync(from, `openspec/changes/archive/2027-01-01-${name}`)
+renameSync(from, `openspec/changes/archive/${/^\d{4}-\d\d-\d\d-/.test(name) ? '' : '2027-01-01-'}${name}`)
 console.log(JSON.stringify({ archive: { change: name } }))
