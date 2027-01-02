@@ -28,7 +28,7 @@ vi.mock('../src/gh.js', () => {
       if (endpoint.includes('/git/ref/heads/')) return { ref: 'refs/heads/igor-state' }
       const path = /\/contents\/([^?]+)/.exec(endpoint)?.[1]
       if (path === undefined) throw new GhError(`unexpected endpoint: ${endpoint}`)
-      if (path === 'discovery.json') await branch.turn?.()
+      if (path === 'discovery/triage.json') await branch.turn?.()
       const file = branch.files.get(path)
       if (!args.includes('PUT')) {
         if (file === undefined) throw new GhError('HTTP 404', 404)
@@ -37,7 +37,7 @@ vi.mock('../src/gh.js', () => {
       const body = JSON.parse(input ?? '{}') as { content: string; sha?: string }
       if (file !== undefined && body.sha === undefined) throw new GhError('"sha" wasn\'t supplied', 422)
       if (body.sha !== file?.sha) throw new GhError(`${path} does not match ${body.sha}`, 409)
-      const fault = path === 'discovery.json' ? branch.failWrite : undefined
+      const fault = path === 'discovery/triage.json' ? branch.failWrite : undefined
       if (fault === 'dropped') throw new GhError('HTTP 502', 502)
       branch.writes += 1
       branch.files.set(path, { content: Buffer.from(body.content, 'base64').toString(), sha: `s${branch.writes}` })
@@ -97,7 +97,7 @@ async function run(seed: number, processes: number, calm = false): Promise<{ los
   let clock = 0
   const tick = (): number => BEGAN + (clock += 1) * 60_000
   branch.files.clear()
-  branch.files.set('discovery.json', {
+  branch.files.set('discovery/triage.json', {
     content: JSON.stringify({ watermarks: Object.fromEntries(SOURCES.map((s) => [sourceKey(s), { lastSeen: new Date(tick()).toISOString() }])) }),
     sha: 's',
   })
@@ -172,7 +172,7 @@ async function run(seed: number, processes: number, calm = false): Promise<{ los
   }
   if (failed !== undefined) throw failed
 
-  const state = JSON.parse(branch.files.get('discovery.json')!.content) as Stored
+  const state = JSON.parse(branch.files.get('discovery/triage.json')!.content) as Stored
   const lost = SOURCES.flatMap((source, which) => {
     const key = sourceKey(source)
     return items.filter((i) => i.matches[which]).flatMap((i) => {
@@ -196,20 +196,20 @@ describe('in any order of two processes\' cycles', () => {
   }, 100_000)
 })
 
-describe('saving while another role saves', () => {
+describe('saving while another process of the role saves', () => {
   const MINE = 'mine'
   const save = (mark: string) =>
-    updateDiscoveryState('o/lore', (file) => ({
+    updateDiscoveryState('o/lore', 'triage', (file) => ({
       state: { ...file, watermarks: { ...file.watermarks, [MINE]: { lastSeen: mark } } },
     }))
   const put = (state: unknown): void => {
     branch.writes += 1
-    branch.files.set('discovery.json', { content: JSON.stringify(state), sha: `s${branch.writes}` })
+    branch.files.set('discovery/triage.json', { content: JSON.stringify(state), sha: `s${branch.writes}` })
   }
   const theirs = (n: number): Stored => ({
     watermarks: { theirs: { lastSeen: `their mark ${n}` } }, carried: { theirs: [`github:o/other#${n}`] },
   })
-  const now = (): unknown => JSON.parse(branch.files.get('discovery.json')!.content)
+  const now = (): unknown => JSON.parse(branch.files.get('discovery/triage.json')!.content)
 
   beforeEach(() => {
     branch.files.clear()
@@ -220,7 +220,8 @@ describe('saving while another role saves', () => {
   // A save makes three requests about the file: it reads the content, reads it again to check that
   // it is unchanged, and writes.
   // @scenario work-discovery: Another source's carried candidates are left alone
-  it.each([2, 3])('keeps what the other role saved just before request %i of this save', async (when) => {
+  // @scenario work-discovery: Another process saves while a save is under way
+  it.each([2, 3])('keeps what the other process saved just before request %i of this save', async (when) => {
     put(theirs(1))
     let requests = 0
     branch.turn = () => { if ((requests += 1) === when) put(theirs(2)) }
@@ -228,7 +229,7 @@ describe('saving while another role saves', () => {
     expect(now()).toEqual({ ...theirs(2), watermarks: { ...theirs(2).watermarks, [MINE]: { lastSeen: 'my mark' } } })
   })
 
-  it('keeps what the other role saved where the file did not exist before', async () => {
+  it('keeps what the other process saved where the file did not exist before', async () => {
     let requests = 0
     branch.turn = () => { if ((requests += 1) === 3) put(theirs(1)) }
     await save('my mark')
@@ -238,7 +239,7 @@ describe('saving while another role saves', () => {
   it('returns what it worked out for the write that landed, where the answer to that write was lost', async () => {
     put({ watermarks: {}, carried: { [MINE]: ['github:o/r#1', 'github:o/r#2'] } })
     branch.failWrite = 'landed'
-    const saved = await updateDiscoveryState('o/lore', (file) => ({
+    const saved = await updateDiscoveryState('o/lore', 'triage', (file) => ({
       state: { ...file, carried: { [MINE]: ['github:o/r#2'] } },
       shed: (file.carried?.[MINE] ?? []).filter((id) => id === 'github:o/r#1'),
     }))
@@ -249,7 +250,7 @@ describe('saving while another role saves', () => {
     rememberSecret('acme-lost-answer')
     branch.failWrite = 'landed'
     const state = { watermarks: {}, carried: { [MINE]: ['github:acme-lost-answer/r#1'] } }
-    expect((await updateDiscoveryState('o/lore', () => ({ state }))).state).toBe(state)
+    expect((await updateDiscoveryState('o/lore', 'triage', () => ({ state }))).state).toBe(state)
     expect(now()).toMatchObject({ carried: { [MINE]: ['github:[redacted]/r#1'] } })
   })
 
@@ -260,6 +261,7 @@ describe('saving while another role saves', () => {
     expect(now()).toEqual(theirs(1))
   })
 
+  // @scenario work-discovery: Other saves land first every time
   it('gives up, and writes nothing, where every try is overtaken', async () => {
     put(theirs(1))
     let requests = 0

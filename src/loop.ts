@@ -995,7 +995,18 @@ export async function planCycle(
       ? undefined
       : { holder: deps.tracker.holder, distinctFromAssignee: deps.tracker.holderField.distinctFromAssignee }
 
-  const stored = options.sinceDays === undefined ? await loadDiscoveryState(deps.destination) : EMPTY_STATE
+  // True where this read of the role's file fails. The cycle then works as a first run does, and does not
+  // write the file. A first run offers only recent items. An older item can still be waiting above the
+  // file's mark, and a mark saved by this cycle would pass it although nobody considered it.
+  let unread = false
+  const stored = options.sinceDays !== undefined
+    ? EMPTY_STATE
+    : await loadDiscoveryState(deps.destination, role.name).catch((error: unknown) => {
+        unread = true
+        report.failures.push(
+          failureOf(`could not read the discovery file of ${role.name}, so this cycle runs as a first run and leaves that file as it is`, error))
+        return EMPTY_STATE
+      })
   const { results, failures, also: handed } = await discover(
     { [deps.tracker.name]: deps.tracker }, role.sources, stored, now,
     // The items handed to this Igor are read here and not in `findDirected`, so that one copy of each item is chosen from all of the cycle's reads.
@@ -1287,7 +1298,7 @@ export async function planCycle(
     // Settled per source, because each source has its own mark: what triage decided about another
     // source's items says nothing about how far this source's mark may move.
     const save = async (untaken: readonly string[] = []): Promise<Settled> => {
-      if (options.sinceDays !== undefined || results.length === 0) return { shed: [] }
+      if (unread || options.sinceDays !== undefined || results.length === 0) return { shed: [] }
       const left = new Set(untaken)
       const ids = (items: readonly { candidate: Candidate }[]): string[] => items.map((i) => i.candidate.id)
       const outcomes = {
@@ -1310,10 +1321,9 @@ export async function planCycle(
         failed,
         unasked: new Set(ids(report.untriaged).filter((id) => !failed.has(id))),
       }
-      // Onto the file as it stands now, not as the cycle read it. It holds every role's sources,
-      // and a cycle settled hours after it read the file would otherwise put back the older marks
-      // of every source other roles saved meanwhile.
-      const { shed } = await updateDiscoveryState(deps.destination, (file) => settle(file, results, outcomes))
+      // The cycle's changes are made to the file as it is now, not as the cycle read it. Another process
+      // of this role may have saved since, and writing back what the cycle read would undo that.
+      const { shed } = await updateDiscoveryState(deps.destination, role.name, (file) => settle(file, results, outcomes))
       if (shed.length === 0) return { shed }
       // A row of its own: what is shed is known only once the state is saved, which for a caller
       // that works the cycle's items first is after the cycle's row was written.

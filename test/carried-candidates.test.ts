@@ -12,15 +12,15 @@ import type { ServeEvent } from '../src/serve.js'
  */
 const stored = vi.hoisted(() => new Map<string, unknown>())
 const rows = vi.hoisted(() => [] as Record<string, unknown>[])
-const failing = vi.hoisted(() => ({ read: false, firstRead: false, append: false }))
+/** `read` counts down to the read of the role's file that fails: 1 fails the next one, and 0 fails none. */
+const failing = vi.hoisted(() => ({ read: 0, append: false }))
 vi.mock('../src/state.js', () => ({
   readState: async (_repo: string, path: string, _branch?: string, unanswered?: string) => {
-    if (failing.read && unanswered === 'refuse') throw new Error('HTTP 502')
-    if (failing.firstRead && path === 'discovery.json') {
-      failing.firstRead = false
+    if (path === 'discovery/triage.json' && failing.read > 0 && (failing.read -= 1) === 0) {
+      if (unanswered === 'refuse') throw new Error('HTTP 502')
       return undefined
     }
-    return failing.read ? undefined : structuredClone(stored.get(path))
+    return structuredClone(stored.get(path))
   },
   writeState: async (_repo: string, path: string, value: unknown) => {
     stored.set(path, structuredClone(value))
@@ -109,16 +109,15 @@ async function cycle(
 
 const one = (...items: Candidate[]): Tracked => ({ [ONE.query]: items })
 const carriedOf = (source: Source = ONE): string[] =>
-  (stored.get('discovery.json') as { carried?: Record<string, string[]> } | undefined)?.carried?.[sourceKey(source)] ?? []
+  (stored.get('discovery/triage.json') as { carried?: Record<string, string[]> } | undefined)?.carried?.[sourceKey(source)] ?? []
 const markOf = (source: Source = ONE): number =>
-  Date.parse((stored.get('discovery.json') as { watermarks: Record<string, { lastSeen: string }> })
+  Date.parse((stored.get('discovery/triage.json') as { watermarks: Record<string, { lastSeen: string }> })
     .watermarks[sourceKey(source)]!.lastSeen)
 
 beforeEach(() => {
   stored.clear()
   rows.length = 0
-  failing.read = false
-  failing.firstRead = false
+  failing.read = 0
   failing.append = false
 })
 
@@ -250,7 +249,7 @@ describe('when a carried candidate stops being carried', () => {
     await carryOne()
     await run()
     expect(carriedOf()).toEqual([])
-    expect(stored.get('discovery.json')).not.toHaveProperty('carried')
+    expect(stored.get('discovery/triage.json')).not.toHaveProperty('carried')
     expect((await cycle(one(issue(1, 50), issue(2, 40)))).asked).toEqual([])
   })
 
@@ -325,20 +324,20 @@ describe('when a carried candidate stops being carried', () => {
   })
 
   // @scenario work-discovery: Another source's carried candidates are left alone
-  it("leaves another role's carried candidates as they are, even ones carried while it ran", async () => {
+  it("leaves the carried candidates of sources it does not poll as they are, even ones carried while it ran", async () => {
     await carryOne()
-    const state = stored.get('discovery.json') as { carried: Record<string, string[]> }
+    const state = stored.get('discovery/triage.json') as { carried: Record<string, string[]> }
     state.carried['github:o/other:12345678'] = ['github:o/other#5']
     await cycle(one(issue(1, 50)), 'skip', {
       tracker: {
         commentsSince: async () => {
-          const now = stored.get('discovery.json') as { carried: Record<string, string[]> }
+          const now = stored.get('discovery/triage.json') as { carried: Record<string, string[]> }
           now.carried['github:o/third:12345678'] = ['github:o/third#6']
           return []
         },
       },
     })
-    expect((stored.get('discovery.json') as { carried: unknown }).carried).toEqual({
+    expect((stored.get('discovery/triage.json') as { carried: unknown }).carried).toEqual({
       'github:o/other:12345678': ['github:o/other#5'], 'github:o/third:12345678': ['github:o/third#6'],
     })
   })
@@ -348,7 +347,7 @@ describe('when a carried candidate stops being carried', () => {
     await cycle(found, { 1: 'fail' }, {
       tracker: {
         commentsSince: async () => {
-          stored.set('discovery.json', { watermarks: {}, carried: { [sourceKey(ONE)]: [id(1)] } })
+          stored.set('discovery/triage.json', { watermarks: {}, carried: { [sourceKey(ONE)]: [id(1)] } })
           return []
         },
       },
@@ -356,24 +355,30 @@ describe('when a carried candidate stops being carried', () => {
     expect(carriedOf()).toEqual([id(1)])
   })
 
-  it.each<[string, Answer, string[]]>([
-    ['clears once triage skips it', 'skip', []],
-    ['is kept without pulling the mark back where its call fails', 'fail', [id(1)]],
-  ])('%s, in a cycle that got no answer when it first read the state', async (_what, answer, left) => {
-    await carryOne()
-    failing.firstRead = true
-    // Nothing newer than #1 is decided, so the mark would wait below it if it were new.
-    await cycle(one(issue(1, 50)), answer)
-    expect(carriedOf()).toEqual(left)
-    expect(markOf()).toBeGreaterThanOrEqual(Date.parse(ago(50)))
+  it('clears once triage skips it, in a cycle that began before the file existed', async () => {
+    await cycle(one(issue(1, 50)), 'skip', {
+      tracker: {
+        commentsSince: async () => {
+          stored.set('discovery/triage.json', { watermarks: { [sourceKey(ONE)]: { lastSeen: ago(40) } }, carried: { [sourceKey(ONE)]: [id(1)] } })
+          return []
+        },
+      },
+    })
+    expect(carriedOf()).toEqual([])
   })
 
-  it('is not passed by a cycle that got no answer when it first read the state, and so did not look back to it', async () => {
+  it('is not passed by a cycle that began before the file existed, and so did not look back to the mark it finds', async () => {
     const days = 24 * 60
-    stored.set('discovery.json', { watermarks: { [sourceKey(ONE)]: { lastSeen: ago(9 * days) } } })
-    failing.firstRead = true
     const found = one(issue(1, 8 * days), issue(2, days))
-    await cycle(found)
+    const { asked } = await cycle(found, 'skip', {
+      tracker: {
+        commentsSince: async () => {
+          stored.set('discovery/triage.json', { watermarks: { [sourceKey(ONE)]: { lastSeen: ago(9 * days) } } })
+          return []
+        },
+      },
+    })
+    expect(asked).toEqual([2])
     expect((await cycle(found)).asked).toContain(1)
   })
 
@@ -384,7 +389,7 @@ describe('when a carried candidate stops being carried', () => {
     await cycle(one(issue(3, 30)), 'skip', {
       tracker: {
         commentsSince: async () => {
-          const now = stored.get('discovery.json') as { carried: Record<string, string[]> }
+          const now = stored.get('discovery/triage.json') as { carried: Record<string, string[]> }
           now.carried[sourceKey(ONE)] = [id(1), id(7)]
           return []
         },
@@ -397,7 +402,7 @@ describe('when a carried candidate stops being carried', () => {
     await cycle(one(issue(1, 50), issue(2, 40)), 'skip', {
       tracker: {
         commentsSince: async () => {
-          stored.set('discovery.json', { watermarks: {}, carried: { [sourceKey(ONE)]: [id(1), id(7)] } })
+          stored.set('discovery/triage.json', { watermarks: {}, carried: { [sourceKey(ONE)]: [id(1), id(7)] } })
           return []
         },
       },
@@ -414,7 +419,7 @@ describe('when a carried candidate stops being carried', () => {
       await cycle(found, { 1: answer }, {
         tracker: {
           commentsSince: async () => {
-            stored.set('discovery.json', { watermarks: { [sourceKey(ONE)]: { lastSeen: ago(40) } } })
+            stored.set('discovery/triage.json', { watermarks: { [sourceKey(ONE)]: { lastSeen: ago(40) } } })
             return []
           },
         },
@@ -434,7 +439,7 @@ describe('when a carried candidate stops being carried', () => {
       await cycle(found, { 1: answer }, {
         tracker: {
           commentsSince: async () => {
-            stored.set('discovery.json', { watermarks: { [sourceKey(ONE)]: { lastSeen: ago(50) } } })
+            stored.set('discovery/triage.json', { watermarks: { [sourceKey(ONE)]: { lastSeen: ago(50) } } })
             return []
           },
         },
@@ -451,13 +456,13 @@ describe('when a carried candidate stops being carried', () => {
     ['updated at the mark, and its call is never made', 'unmade', 50],
   ])('stays cleared where another process decided about it meanwhile: %s', async (_what, answer, mark) => {
     const lastSeen = ago(mark)
-    stored.set('discovery.json', {
+    stored.set('discovery/triage.json', {
       watermarks: { [sourceKey(ONE)]: { lastSeen } }, carried: { [sourceKey(ONE)]: [id(1)] },
     })
     await cycle(one(issue(1, 50)), answer, {
       tracker: {
         commentsSince: async () => {
-          stored.set('discovery.json', { watermarks: { [sourceKey(ONE)]: { lastSeen } } })
+          stored.set('discovery/triage.json', { watermarks: { [sourceKey(ONE)]: { lastSeen } } })
           return []
         },
       },
@@ -501,18 +506,21 @@ describe('when a carried candidate stops being carried', () => {
     expect(asked).toEqual([])
   })
 
+  // @scenario work-discovery: The read for a save fails
   it('saves nothing over a file it could not read, so no other mark or carried candidate is lost', async () => {
     await carryOne()
-    const before = structuredClone(stored.get('discovery.json'))
-    failing.read = true
-    await expect(cycle(one(issue(1, 50)))).rejects.toThrow('HTTP 502')
-    expect(stored.get('discovery.json')).toEqual(before)
+    const before = structuredClone(stored.get('discovery/triage.json'))
+    const found = one(issue(1, 50), issue(3, 30))
+    failing.read = 2
+    await expect(cycle(found)).rejects.toThrow('HTTP 502')
+    expect(stored.get('discovery/triage.json')).toEqual(before)
+    expect((await cycle(found)).asked).toEqual([1, 3])
   })
 
   // @scenario work-discovery: All discovery state is lost
   it('is lost with the state where the item is older than a first run looks back', async () => {
     const old = issue(1, 60 * 24 * 30)
-    stored.set('discovery.json', {
+    stored.set('discovery/triage.json', {
       watermarks: { [sourceKey(ONE)]: { lastSeen: ago(40) } }, carried: { [sourceKey(ONE)]: [id(1)] },
     })
     expect((await cycle(one(old), 'fail')).asked).toEqual([1])
@@ -533,11 +541,11 @@ describe('a cycle that saves no state', () => {
     ['a run that looks back and skips the carried candidate', 'skip', { sinceDays: 30 }, 0],
   ])('leaves the marks and the carried candidates alone: %s', async (_what, answer, options, failures) => {
     await carryOne()
-    const before = structuredClone(stored.get('discovery.json'))
+    const before = structuredClone(stored.get('discovery/triage.json'))
     const recorded = rows.length
     const { asked } = await cycle(one(issue(1, 50), issue(3, 30)), answer, { options })
     expect(asked).toEqual([1, 3])
-    expect(stored.get('discovery.json')).toEqual(before)
+    expect(stored.get('discovery/triage.json')).toEqual(before)
     expect(rows.length - recorded).toBe(options.preview === true ? 0 : 1)
     if (failures > 0) expect(rows.at(-1)!['failures']).toHaveLength(2)
   })
@@ -547,7 +555,7 @@ describe('a run that looks back', () => {
   const DAY = 24 * 60
   // @scenario work-discovery: A run that looks back leaves out an older carried candidate
   it('offers a carried candidate only where its days cover the last update', async () => {
-    stored.set('discovery.json', {
+    stored.set('discovery/triage.json', {
       watermarks: { [sourceKey(ONE)]: { lastSeen: ago(DAY) } }, carried: { [sourceKey(ONE)]: [id(1)] },
     })
     const found = one(issue(1, 10 * DAY), issue(3, 2 * DAY))
@@ -656,7 +664,7 @@ describe('the bound on carried candidates', () => {
 
 describe('the share of triage calls carried candidates take', () => {
   const carrying = (...ns: number[]): void => {
-    stored.set('discovery.json', {
+    stored.set('discovery/triage.json', {
       watermarks: { [sourceKey(ONE)]: { lastSeen: ago(40) }, [sourceKey(TWO)]: { lastSeen: ago(40) } },
       carried: { [sourceKey(ONE)]: ns.slice(0, 3).map(id), [sourceKey(TWO)]: ns.slice(3).map(id) },
     })

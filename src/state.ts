@@ -38,8 +38,8 @@ async function createOrphanBranch(repo: string, branch: string): Promise<void> {
             '# igor state\n\nMachine-written. Watermarks, decisions, transcripts and budget\n' +
             'observations. Shares no history with `main` on purpose.\n\n' +
             'This is a **cache**: the tracker is the source of truth for what is claimed.\n' +
-            'Deleting this branch costs re-examination, and the items waiting for another triage\n' +
-            'call because theirs failed. It never costs a duplicate claim.\n',
+            'Deleting this branch costs re-examination, and an item still waiting to be triaged or\n' +
+            'worked may then wait until it changes. It never costs a duplicate claim.\n',
         },
       ],
     }),

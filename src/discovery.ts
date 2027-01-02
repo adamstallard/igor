@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Candidate, Source, Tracker } from './adapter.js'
 import { messageOf } from './failure.js'
 import { GhError } from './gh.js'
-import { redact, stringifyRedacted } from './redact.js'
+import { redact, storedForm, stringifyRedacted } from './redact.js'
 import { readState, writeState } from './state.js'
 
 /**
@@ -61,8 +61,6 @@ export const MAX_CARRIED = 3
  * Provisional, for the reason `MAX_CARRIED` is.
  */
 export const CARRIED_SHARE = 0.5
-
-export const STATE_PATH = 'discovery.json'
 
 /**
  * Stable across runs and independent of declaration order, so a reordered config keeps its place.
@@ -194,6 +192,17 @@ function latestVersions(candidates: readonly Candidate[]): Map<string, Candidate
   return latest
 }
 
+/**
+ * Replaces each carried id from a role's file with the id that the tracker gave the same candidate. The file
+ * holds ids after credential redaction, which can have changed them, so an id from the file may not equal
+ * the candidate's own. An id that belongs to none of `candidates` is returned as it is.
+ */
+function asReturned(carried: readonly string[], candidates: readonly Candidate[]): readonly string[] {
+  if (carried.length === 0) return carried
+  const named = new Map(candidates.map((c) => [storedForm(c.id), c.id]))
+  return carried.map((id) => named.get(id) ?? id)
+}
+
 function resultOf(
   { source, returned, cutOff }: Searched,
   latest: ReadonlyMap<string, Candidate>,
@@ -216,7 +225,7 @@ function resultOf(
     // read. It would move the mark past any item edited after this search and before that read, although this
     // source has not returned that item's new version.
     watermark: nextWatermark(returned, previous, now),
-    carrying: state.carried?.[key] ?? [],
+    carrying: asReturned(state.carried?.[key] ?? [], candidates),
     cutOff,
     coldStart: previous === undefined,
     at: new Date(now).toISOString(),
@@ -331,17 +340,22 @@ export interface ShedCandidate {
 /**
  * Works out the state file after a cycle, and which candidates `MAX_CARRIED` made it stop carrying.
  *
- * `file` is the content the file has when the cycle saves. It can differ from what the cycle read at
- * its start, because that read got no answer or because another process has saved since. So the marks and the
- * carried ids are taken from `file`, and only the cycle's own changes are made to them. This does no
- * I/O, so that a save can call it again where another process wrote the file first.
+ * `file` is the content the role's file has when the cycle saves. It can differ from what the cycle read
+ * at its start, because another process of the role may have saved since, even where that first read found
+ * no file or one that was not valid JSON. So the marks and the carried ids are taken from `file`, and only
+ * the cycle's own changes are made to them. This does no I/O, so that a save can call it again where
+ * another process wrote the file first.
  */
 export function settle(
   file: DiscoveryState,
   results: readonly SourceResult[],
   outcomes: Outcomes,
 ): { state: DiscoveryState; shed: ShedCandidate[] } {
-  const settled = results.map((result) => settleSource(file, result, outcomes))
+  // A source's key contains its repository's name, redacted. `result.key` was made when the cycle searched,
+  // and Igor can read a secret after that, such as a seat's token. If the repository's name contains
+  // that secret, the file's key is redacted and `result.key` is not, so the key is made again here.
+  const settled = results.map((result) =>
+    settleSource(file, { ...result, key: sourceKey(result.source) }, outcomes))
   const { carried: _replaced, ...marks } = advance(file, settled.map((s) => s.result))
   const lists = { ...file.carried, ...Object.fromEntries(settled.map((s) => [s.result.key, s.carried])) }
   const carried = Object.fromEntries(Object.entries(lists).filter(([, ids]) => ids.length > 0))
@@ -369,7 +383,7 @@ function settleSource(
   result: SourceResult,
   outcomes: Outcomes,
 ): { result: SourceResult; carried: string[]; shed: ShedCandidate[] } {
-  const listed = file.carried?.[result.key] ?? []
+  const listed = asReturned(file.carried?.[result.key] ?? [], result.candidates)
   const passed = instant(file.watermarks[result.key]?.lastSeen ?? '')
   const fresh = new Set(result.fresh.map((c) => c.id))
   // The candidates that may hold the mark or start being carried. One that this cycle read as carried
@@ -380,9 +394,10 @@ function settleSource(
     !listed.includes(c.id) &&
     (fresh.has(c.id) || (result.carrying.includes(c.id) && !(instant(c.updatedAt) <= passed))))
 
-  // A cycle that got no answer when it first read the file ran as a first run, which offers only what
-  // was updated in the last `COLD_START_DAYS`. If the file's mark is older than that, `missed` is the
-  // items updated after the mark but before those days, which the cycle did not offer.
+  // A cycle that found no file when it began, or one that was not valid JSON, ran as a first run, which
+  // offers only what was updated in the last `COLD_START_DAYS`. Another process may have written the file
+  // since, with a mark from before those days. `missed` is then the items that are newer than that mark
+  // and too old for the first run to have offered.
   const missed = result.coldStart && file.watermarks[result.key] !== undefined
     ? result.candidates.filter((c) => !listed.includes(c.id) && !fresh.has(c.id) && instant(c.updatedAt) > passed)
     : []
@@ -428,9 +443,19 @@ export const EMPTY_STATE: DiscoveryState = { watermarks: {} }
 const stateOf = (stored: DiscoveryState | undefined): DiscoveryState =>
   stored?.watermarks === undefined ? EMPTY_STATE : stored
 
-/** Absent state is a cold start, not an error — the branch may not exist yet, or may be gone. */
-export async function loadDiscoveryState(repo: string): Promise<DiscoveryState> {
-  return stateOf(await readState<DiscoveryState>(repo, STATE_PATH))
+/**
+ * The path of the file that holds a role's marks and carried candidates. The role's name is percent-encoded
+ * because the path goes into a request's URL, where a `?` or a `#` in the name would end the path. GitHub
+ * decodes it, so on the branch the file is named with the role's name as it is.
+ */
+const pathOf = (role: string): string => `discovery/${encodeURIComponent(role)}.json`
+
+/**
+ * What the role's file holds. A file that does not exist, or that is not valid JSON, counts as empty, and a
+ * cycle that finds it so is a first run. Throws where the file could not be read for any other reason.
+ */
+export async function loadDiscoveryState(repo: string, role: string): Promise<DiscoveryState> {
+  return stateOf(await readState<DiscoveryState>(repo, pathOf(role), undefined, 'refuse'))
 }
 
 /** How many times a save is tried before it gives up, where other processes keep writing first. */
@@ -443,23 +468,25 @@ const SAVE_TRIES = 5
 const OVERTAKEN: readonly (number | undefined)[] = [409, 422]
 
 /**
- * Replaces the state file with what `change` makes of its content, and returns what `change` returned.
+ * Replaces the role's file with what `change` makes of its content, and returns what `change` returned.
  *
- * Every role keeps its marks and carried candidates in this one file, and any process may save at any
- * moment. So where another process writes the file after this read it, nothing is overwritten:
- * `change` is called again, on the content that process wrote.
+ * Another process of the role, such as `igor run` beside `igor serve`, may save at any moment. So where
+ * one writes the file after this read it, nothing is overwritten: `change` is called again, on the
+ * content that process wrote. If that happens in each of `SAVE_TRIES` tries, this throws.
  *
- * Throws where the file could not be read. Taking that for an empty file would lose every role's marks.
+ * Throws too where the file could not be read. Taking that for an empty file would lose the role's marks.
  */
 export async function updateDiscoveryState<T extends { state: DiscoveryState }>(
   repo: string,
+  role: string,
   change: (file: DiscoveryState) => T,
 ): Promise<T> {
+  const path = pathOf(role)
   for (let tries = 1; ; tries += 1) {
-    const content = await readState<DiscoveryState>(repo, STATE_PATH, undefined, 'refuse')
+    const content = await readState<DiscoveryState>(repo, path, undefined, 'refuse')
     const changed = change(stateOf(content))
     try {
-      await writeState(repo, STATE_PATH, changed.state, 'Update discovery watermarks', undefined, { content })
+      await writeState(repo, path, changed.state, 'Update discovery watermarks', undefined, { content })
       return changed
     } catch (error) {
       const overtaken = error instanceof GhError && OVERTAKEN.includes(error.status)
@@ -468,7 +495,7 @@ export async function updateDiscoveryState<T extends { state: DiscoveryState }>(
       // write. So the file is read back, and the write landed if the file holds the new state as `writeState`
       // stores it, redacted. The caller needs `changed` then, because the file does not say which carried
       // candidates were given up.
-      if (!overtaken && JSON.stringify(await readState(repo, STATE_PATH)) === stringifyRedacted(changed.state)) return changed
+      if (!overtaken && JSON.stringify(await readState(repo, path)) === stringifyRedacted(changed.state)) return changed
       throw error
     }
   }

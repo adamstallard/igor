@@ -88,45 +88,45 @@ beforeEach(() => {
 
 describe('reading a document the caller will write back', () => {
   it('refuses to take an outage for an absent file, which every other caller may', async () => {
-    files.set('discovery.json', '{"watermarks":{}}')
+    files.set('discovery/triage.json', '{"watermarks":{}}')
     down = true
-    expect(await readState('o/r', 'discovery.json')).toBeUndefined()
-    await expect(readState('o/r', 'discovery.json', undefined, 'refuse')).rejects.toThrow('HTTP 502')
+    expect(await readState('o/r', 'discovery/triage.json')).toBeUndefined()
+    await expect(readState('o/r', 'discovery/triage.json', undefined, 'refuse')).rejects.toThrow('HTTP 502')
   })
 
   it('takes a missing file, or one that is not JSON, for an absent one', async () => {
-    expect(await readState('o/r', 'discovery.json', undefined, 'refuse')).toBeUndefined()
-    files.set('discovery.json', '{"watermarks":')
-    expect(await readState('o/r', 'discovery.json', undefined, 'refuse')).toBeUndefined()
+    expect(await readState('o/r', 'discovery/triage.json', undefined, 'refuse')).toBeUndefined()
+    files.set('discovery/triage.json', '{"watermarks":')
+    expect(await readState('o/r', 'discovery/triage.json', undefined, 'refuse')).toBeUndefined()
   })
 })
 
 describe('writing a document', () => {
   it('makes no commit where nothing changed', async () => {
-    files.set('discovery.json', '{"watermarks":{}}')
-    await writeState('o/r', 'discovery.json', { watermarks: {} }, 'm')
+    files.set('discovery/triage.json', '{"watermarks":{}}')
+    await writeState('o/r', 'discovery/triage.json', { watermarks: {} }, 'm')
     expect(puts).toEqual([])
-    await writeState('o/r', 'discovery.json', { watermarks: { a: 1 } }, 'm')
+    await writeState('o/r', 'discovery/triage.json', { watermarks: { a: 1 } }, 'm')
     expect(puts).toHaveLength(1)
   })
 
   it('replaces a file that is not JSON, naming the sha GitHub requires of a replacement', async () => {
-    files.set('discovery.json', '{"watermarks":')
-    const sha = shaOf('discovery.json')
-    await writeState('o/r', 'discovery.json', { watermarks: {} }, 'm', undefined, { content: undefined })
-    expect(puts).toEqual([expect.objectContaining({ path: 'discovery.json', sha })])
+    files.set('discovery/triage.json', '{"watermarks":')
+    const sha = shaOf('discovery/triage.json')
+    await writeState('o/r', 'discovery/triage.json', { watermarks: {} }, 'm', undefined, { content: undefined })
+    expect(puts).toEqual([expect.objectContaining({ path: 'discovery/triage.json', sha })])
   })
 
   it('creates the state branch where there is none', async () => {
     branched = false
-    await writeState('o/r', 'discovery.json', { watermarks: {} }, 'm')
-    expect(files.has('discovery.json')).toBe(true)
+    await writeState('o/r', 'discovery/triage.json', { watermarks: {} }, 'm')
+    expect(files.has('discovery/triage.json')).toBe(true)
   })
 
   it('gives the error where it cannot tell whether the content it was made from is still there', async () => {
-    files.set('discovery.json', '{"watermarks":{}}')
+    files.set('discovery/triage.json', '{"watermarks":{}}')
     down = true
-    await expect(writeState('o/r', 'discovery.json', { watermarks: { a: 1 } }, 'm', undefined, { content: { watermarks: {} } }))
+    await expect(writeState('o/r', 'discovery/triage.json', { watermarks: { a: 1 } }, 'm', undefined, { content: { watermarks: {} } }))
       .rejects.toThrow('HTTP 502')
     expect(puts).toEqual([])
   })

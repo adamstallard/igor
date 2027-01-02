@@ -423,22 +423,16 @@ work-claiming: Unassigned item, on GitHub
 work-claiming: Unassigned item, on Linear
 work-claiming: Unclaimed work refused
 work-discovery: A failing cycle does not end the process
-work-discovery: A preview leaves the mark where it found it
 work-discovery: A preview of a first run leaves it a first run
-work-discovery: An item chosen and never taken is seen again
-work-discovery: An item whose claim got no answer is seen again
-work-discovery: An item whose claim the tracker refused is passed
 work-discovery: Budget is re-checked between items
 work-discovery: Correctness not delegated to the cache
 work-discovery: Cycles repeat on the interval
 work-discovery: Equivalent timestamps spelled differently
 work-discovery: Established repository does not flood the first cycle
 work-discovery: Loose query narrowed downstream
-work-discovery: New items picked up
 work-discovery: No inbound endpoint required
 work-discovery: One tracker unreachable
 work-discovery: Query sent as written
-work-discovery: Seen items not re-triaged
 work-discovery: Shutdown finishes the item in hand
 work-discovery: Sources polled on the interval
 work-discovery: State inspectable without checkout
